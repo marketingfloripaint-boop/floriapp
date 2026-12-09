@@ -9,7 +9,7 @@ Es una **app web instalable (PWA)**: se abre desde el navegador y el cliente pue
 |---|---|
 | 🔍 Buscador al inicio | Busca productos, colores, sedes y secciones. Si no encuentra algo, se lo pregunta al asistente. |
 | 💬 WhatsApp Business | Botón flotante en todas las pantallas + botones con mensaje ya escrito (color elegido, cálculo, producto). |
-| 🎨 Simulador de pared | Toca una pared y elige un color de la carta o cualquier color. Funciona con la sala de ejemplo o con **una foto de tu casa**. Antes/después, deshacer y guardar imagen. Conserva luces y sombras. |
+| 🎨 Simulador de pared | Pestañas por tipo de producto (Caucho Tipo A, B, C, Esmalte, Impermeabilizante…), cada una con su carta de colores. Toca una pared y elige un color de la carta o cualquier color. Funciona con la sala de ejemplo o con **una foto de tu casa**. Antes/después, deshacer y guardar imagen. Conserva luces y sombras. |
 | 📍 Sedes | Mapa con todas las sucursales, "sede más cercana", horario, fotos, reseñas, "cómo llegar", enlace al perfil de Google Business. |
 | 🪣 Productos | Ficha técnica completa de cada producto, precios y disponibilidad por sede. |
 | 🧮 Calculadora | m² (o ancho × alto de cada pared, menos puertas/ventanas) → galones y la mejor combinación de cuñetes + galones según el rendimiento de cada producto. |
@@ -20,7 +20,7 @@ Es una **app web instalable (PWA)**: se abre desde el navegador y el cliente pue
 | 🏢 Perfil oficial único | @floripaint con insignia OFICIAL. Nadie puede registrarse con ese nombre. |
 | 🤖 Asistente "Flori" | Responde dudas y lleva a la sección correcta. **Aprende**: las preguntas que no sabe quedan en el panel para que les escribas la respuesta, y los 👍 de los usuarios le enseñan nuevas formas de preguntar. |
 | 📈 Medición | Generador de enlaces UTM (bio, historias, posts, reels, TikTok, estados de WhatsApp, Google) y píxel de Meta. La app registra de qué enlace vino cada cliente y qué hizo (WhatsApp, cálculo, pedido, registro). |
-| ⚙️ Panel de administración | Toca ⚙️ (PIN inicial **1234**). Edita todo sin programar: empresa, sedes (mueve el pin en el mapa para la ubicación exacta), descripción, horario, fotos, reseñas, productos, fichas, stock, colores, niveles, códigos mayoristas, asistente, píxel. |
+| ⚙️ Panel de administración | Toca ⚙️ (PIN inicial **1234**). Edita todo sin programar: empresa, cartas de colores por tipo de producto, sedes (mueve el pin en el mapa para la ubicación exacta), descripción, horario, fotos, reseñas, productos, fichas, stock, colores, niveles, códigos mayoristas, asistente, píxel. |
 
 ## Probarla en tu computadora
 
@@ -38,6 +38,7 @@ Luego conecta tu dominio (por ejemplo `app.floripaint.com`).
 
 - **Desde la app**: ⚙️ Panel. Con Supabase conectado, los cambios se publican para todos; en modo demo se quedan en ese dispositivo.
 - **Para todos los usuarios**: en el Panel → 💾 Datos → *Descargar datos*, y pega ese contenido en `js/data.js` (reemplazando lo que va después de `window.FLORI_DEFAULT =`). Vuelve a publicar la carpeta.
+- Cuando cambies archivos del código, sube el número `?v=` en `index.html` (y `version` en `js/data.js` si cambiaste el contenido) para que los teléfonos descarguen la versión nueva.
 - Colores de la marca: Panel → Empresa, o en `css/styles.css` (`--primario`, `--secundario`).
 
 > ⚠️ Las direcciones, teléfonos, precios y reseñas que trae son **de ejemplo**. Reemplázalos por los reales antes de publicar.
