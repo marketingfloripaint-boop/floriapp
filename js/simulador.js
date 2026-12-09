@@ -8,7 +8,7 @@
   const Sim = {
     canvas: null, ctx: null, orig: null, w: 0, h: 0,
     layers: [],          // [{mask:Uint8Array, color:'#hex', meanL:number}]
-    color: "#17BEBB",
+    color: "#00B89E",
     tolerance: 22,
     showOriginal: false,
 

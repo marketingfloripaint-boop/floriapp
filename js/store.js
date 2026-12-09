@@ -18,7 +18,11 @@
     uid,
     /* ---------- Contenido editable (empresa, sedes, productos…) ---------- */
     get data() {
-      if (!this._data) this._data = read("data", null) || clone(window.FLORI_DEFAULT);
+      if (!this._data) {
+        const guardado = read("data", null);
+        // Si js/data.js trae una versión más nueva, se usa esa (los datos del servidor se cargan después)
+        this._data = guardado && (guardado.version || 1) >= window.FLORI_DEFAULT.version ? guardado : clone(window.FLORI_DEFAULT);
+      }
       return this._data;
     },
     saveData() { write("data", this._data); if (window.Datos) window.Datos.guardarContenido(); },

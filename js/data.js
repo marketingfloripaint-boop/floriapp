@@ -8,20 +8,20 @@
    PROVISIONALES: reemplázalos por los reales de Floripaint.
    ===================================================================== */
 window.FLORI_DEFAULT = {
-  version: 1,
+  version: 2,   // súbelo cuando cambies este archivo para que los teléfonos tomen los cambios
 
   empresa: {
     nombre: "Floripaint",
     usuario: "floripaint",            // perfil principal y único (reservado)
-    eslogan: "Color que transforma tus espacios",
+    eslogan: "¡Todo bajo un mismo nombre!",
     descripcion: "Fabricantes y distribuidores de pinturas para el hogar, la construcción y la industria.",
     whatsapp: "584140000000",          // WhatsApp Business clientes (formato internacional, sin +)
     whatsappMayoristas: "584240000000",// WhatsApp exclusivo mayoristas
     emailMayoristas: "mayoristas@floripaint.com",
     instagram: "floripaint",
     web: "https://floripaint.com",
-    colorPrimario: "#E4572E",
-    colorSecundario: "#17BEBB",
+    colorPrimario: "#00B89E",
+    colorSecundario: "#E7004C",
     pinAdmin: "1234",                  // ¡cámbialo en el panel!
     metaPixelId: "",                   // ID del píxel de Meta (ej. 123456789012345)
     googleMapsApiKey: "",              // opcional, para traer reseñas reales de Google
@@ -193,10 +193,10 @@ window.FLORI_DEFAULT = {
   colores: [
     { nombre: "Blanco Nube", hex: "#F4F1EA" }, { nombre: "Arena del Caribe", hex: "#E3CFA6" },
     { nombre: "Durazno", hex: "#F2B48C" },     { nombre: "Terracota", hex: "#C8603D" },
-    { nombre: "Rojo Floripaint", hex: "#C62E2E" }, { nombre: "Mostaza", hex: "#D9A21B" },
+    { nombre: "Rojo Floripaint", hex: "#E7004C" }, { nombre: "Mostaza", hex: "#D9A21B" },
     { nombre: "Amarillo Sol", hex: "#F5D547" }, { nombre: "Verde Salvia", hex: "#9DB59A" },
     { nombre: "Verde Selva", hex: "#2F6B4F" },  { nombre: "Menta", hex: "#B8E2D2" },
-    { nombre: "Turquesa", hex: "#17BEBB" },     { nombre: "Azul Cielo", hex: "#9CC9E8" },
+    { nombre: "Turquesa Floripaint", hex: "#00B89E" },     { nombre: "Azul Cielo", hex: "#9CC9E8" },
     { nombre: "Azul Marino", hex: "#1F3A5F" },  { nombre: "Lavanda", hex: "#B9A7D6" },
     { nombre: "Rosa Palo", hex: "#E8B7BE" },    { nombre: "Gris Perla", hex: "#C9CBCC" },
     { nombre: "Gris Grafito", hex: "#4A4E55" }, { nombre: "Negro Ébano", hex: "#1E1E1E" }

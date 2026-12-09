@@ -87,14 +87,15 @@
       const e = D().empresa; const u = await Datos.me().catch(() => null);
       vista.innerHTML = `
         <section class="hero">
-          <h1>${u ? "¡Hola, " + esc(u.nombre.split(" ")[0]) + "!" : esc(e.eslogan)}</h1>
-          <p>¿Qué quieres hacer hoy?</p>
+          <img class="brand" src="img/logo.jpg" alt="${esc(e.nombre)} · ${esc(e.eslogan)}">
+          <h1>${u ? "¡Hola, " + esc(u.nombre.split(" ")[0]) + "!" : "¿Qué quieres hacer hoy?"}</h1>
+          <p>${u ? "¿Qué quieres hacer hoy?" : "Pinturas, colores y asesoría en un solo lugar"}</p>
           <div class="search"><input id="q" type="search" placeholder="Busca productos, colores, sedes…" autocomplete="off" aria-label="Buscar"></div>
           <div class="results hidden" id="res"></div>
         </section>
         <div class="grid">
           <a class="tile wa" data-wa href="${waLink(e.whatsapp, "Hola " + e.nombre + ", quisiera información.")}" target="_blank" rel="noopener"><span class="ic">💬</span><b>WhatsApp Business</b><small>Habla con un asesor</small></a>
-          <a class="tile" href="#simulador"><span class="ic">🎨</span><b>Simular mi pared</b><small>Elige un color y míralo</small></a>
+          <a class="tile rojo" href="#simulador"><span class="ic">🎨</span><b>Simular mi pared</b><small>Elige un color y míralo</small></a>
           <a class="tile" href="#calculadora"><span class="ic">🧮</span><b>Calculadora</b><small>m² → galones o cuñetes</small></a>
           <a class="tile" href="#sedes"><span class="ic">📍</span><b>Sedes</b><small>Mapa, horario y reseñas</small></a>
           <a class="tile" href="#catalogo"><span class="ic">🪣</span><b>Productos</b><small>Fichas técnicas y stock</small></a>
@@ -104,7 +105,7 @@
           <a class="tile" href="#perfil"><span class="ic">🏅</span><b>Mi nivel</b><small>Beneficios por compras</small></a>
         </div>
         <a class="card row" href="#oficial" style="margin-top:12px;text-decoration:none;color:inherit">
-          <span class="avatar" style="background:var(--primario)">F</span>
+          <span class="avatar"><img src="img/flori.png" alt=""></span>
           <div style="flex:1"><b>${esc(e.nombre)}</b> <span class="badge-of">OFICIAL</span><div class="muted">@${esc(e.usuario)} · Perfil principal</div></div><span>›</span>
         </a>`;
       const q = $("#q"), res = $("#res");
@@ -121,7 +122,7 @@
       const e = D().empresa;
       vista.innerHTML = `
         <div class="card" style="text-align:center">
-          <div class="avatar" style="width:84px;height:84px;font-size:2rem;margin:0 auto 8px;background:var(--primario)">F</div>
+          <img src="img/logo.jpg" alt="${esc(e.nombre)}" style="width:100%;max-width:360px;border-radius:16px;margin:0 auto 8px;display:block">
           <h2>${esc(e.nombre)} <span class="badge-of">OFICIAL</span></h2>
           <div class="muted">@${esc(e.usuario)} · Perfil principal y único</div>
           <p>${esc(e.descripcion)}</p>
