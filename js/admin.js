@@ -238,7 +238,7 @@
       ["#ub", "#uc", "#ux"].forEach(s => $(s).addEventListener("input", gen)); gen();
     }
     // Datos
-    on("#pub", () => { Datos.guardarContenido(); toast("Publicando…"); });
+    on("#pub", async () => { try { await Datos.publicarAhora(); toast("✅ Contenido publicado para todos"); } catch (e) { toast("No se pudo publicar: " + e.message); } });
     on("#exp", () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([Store.exportData()], { type: "application/json" })); a.download = "floriapp-datos.json"; a.click(); });
     on("#imp", (el) => { const f = el.files[0]; if (!f) return; f.text().then(t => { try { Store.importData(t); F().aplicarConfig(); toast("Datos importados"); re(); } catch (e) { toast("Archivo no válido"); } }); });
     on("#reset", () => { if (confirmar("¿Borrar tus cambios y volver a los datos de fábrica?")) { Store.resetData(); F().aplicarConfig(); re(); } });

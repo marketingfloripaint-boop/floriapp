@@ -81,6 +81,7 @@
     async pendientes() { return Store.pendientes(); },
     async quitarPendiente(q) { Store.savePendientes(Store.pendientes().filter(p => p.q !== q)); },
     async guardarContenido() {},
+    async publicarAhora() {},
     async subirFoto(file) { return window.Flori.fileToDataURL(file, 900); }
   };
 
@@ -225,6 +226,11 @@
     },
     async pendientes() { const { data } = await this.sb.from("asistente_pendientes").select("*").order("veces", { ascending: false }); return data || []; },
     async quitarPendiente(q) { await this.sb.from("asistente_pendientes").delete().eq("q", q); },
+    async publicarAhora() {
+      if (!(await this.esAdmin())) throw new Error("Tu cuenta todavía no es administradora");
+      const { error } = await this.sb.from("contenido").upsert({ id: 1, data: Store.data, updated_at: new Date().toISOString() });
+      if (error) throw error;
+    },
     guardarContenido() {
       clearTimeout(this._t);
       this._t = setTimeout(async () => {
