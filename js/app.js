@@ -76,7 +76,8 @@
     ];
     secciones.forEach(([ic, t, s, h, k]) => { if (norm(t + " " + k).includes(q)) r.push({ ic, t, s, h }); });
     D().productos.forEach(p => { if (norm(p.nombre + " " + p.categoria + " " + p.descripcion).includes(q)) r.push({ ic: "🪣", t: p.nombre, s: `${p.categoria} · rinde ${p.rendimiento} m²/gal`, h: "#producto/" + p.id }); });
-    D().colores.forEach(c => { if (norm(c.nombre).includes(q)) r.push({ ic: `<span style="display:inline-block;width:20px;height:20px;border-radius:6px;background:${esc(c.hex)}"></span>`, t: c.nombre, s: "Probar en el simulador", h: "#simulador?c=" + encodeURIComponent(c.hex), raw: true }); });
+    D().cartas.forEach(ct => { if (norm(ct.nombre).includes(q)) r.push({ ic: "🎨", t: "Colores " + ct.nombre, s: ct.colores.length + " colores · Probar en el simulador", h: "#simulador?carta=" + ct.id }); });
+    Store.todosColores().forEach(c => { if (norm(c.nombre).includes(q)) r.push({ ic: `<span style="display:inline-block;width:20px;height:20px;border-radius:6px;background:${esc(c.hex)}"></span>`, t: c.nombre, s: c.carta + " · Probar en el simulador", h: "#simulador?carta=" + c.cartaId + "&c=" + encodeURIComponent(c.hex), raw: true }); });
     D().sedes.forEach(s => { if (norm(s.nombre + " " + s.ciudad + " " + s.direccion).includes(q)) r.push({ ic: "📍", t: s.nombre, s: s.direccion, h: "#sede/" + s.id }); });
     return r.slice(0, 12);
   }
@@ -138,17 +139,20 @@
     },
 
     simulador(params) {
-      const cols = D().colores;
+      const cartas = D().cartas;
+      let carta = cartas.find(c => c.id === (params.carta || Vistas._carta)) || cartas[0];
       vista.innerHTML = `
         <h2>🎨 Simula tu pared</h2>
-        <p class="muted">1) Elige un color · 2) Toca la pared · Puedes usar una foto de tu casa.</p>
+        <p class="muted">1) Elige el tipo de pintura · 2) Elige un color · 3) Toca la pared. Puedes usar una foto de tu casa.</p>
+        <div class="tabs" id="cartas" role="tablist" aria-label="Tipo de producto">${cartas.map(c => `<button role="tab" data-carta="${esc(c.id)}">${esc(c.nombre)}</button>`).join("")}</div>
         <div class="simwrap"><canvas id="sim" aria-label="Habitación para pintar"></canvas><div class="hint" id="hint">Toca una pared para pintarla</div></div>
         <div class="row" style="margin-top:10px">
           <span class="sw on" style="width:34px;height:34px;flex:none;background:${esc(Sim.color)}" id="actual"></span>
-          <div style="flex:1"><div class="colorname" id="cname">Turquesa</div><div class="muted" id="chex"></div></div>
+          <div style="flex:1"><div class="colorname" id="cname"></div><div class="muted" id="chex"></div></div>
           <input type="color" id="picker" value="${esc(Sim.color)}" style="width:56px" aria-label="Elegir cualquier color">
         </div>
-        <div class="swatches">${cols.map(c => `<button class="sw" title="${esc(c.nombre)}" style="background:${esc(c.hex)}" data-hex="${esc(c.hex)}" data-n="${esc(c.nombre)}"></button>`).join("")}</div>
+        <div class="card" style="margin:10px 0 0;padding:12px 14px"><div class="row"><b style="flex:1" id="cartanom"></b><span class="pill" id="cartacant"></span></div><div class="muted" id="cartadesc"></div>
+          <div class="swatches" id="swatches"></div></div>
         <div class="card">
           <label for="tol">Precisión al seleccionar la pared</label>
           <input type="range" id="tol" min="8" max="80" value="${Sim.tolerance}">
@@ -166,14 +170,23 @@
       Sim.mount($("#sim"));
       let nombre = "Personalizado";
       const setColor = (hex, n) => {
-        Sim.color = hex; nombre = n || (cols.find(c => c.hex.toLowerCase() === hex.toLowerCase()) || {}).nombre || "Personalizado";
-        $("#actual").style.background = hex; $("#cname").textContent = nombre; $("#chex").textContent = hex.toUpperCase(); $("#picker").value = hex;
-        $$(".swatches .sw").forEach(b => b.classList.toggle("on", b.dataset.hex.toLowerCase() === hex.toLowerCase()));
-        $("#cotizar").href = "#calculadora?color=" + encodeURIComponent(nombre);
-        $("#pedir").href = waLink(D().empresa.whatsapp, `Hola, probé el color ${nombre} (${hex.toUpperCase()}) en el simulador de la app y quiero cotizarlo.`);
+        Sim.color = hex; nombre = n || (carta.colores.find(c => c.hex.toLowerCase() === hex.toLowerCase()) || {}).nombre || "Personalizado";
+        $("#actual").style.background = hex; $("#cname").textContent = nombre; $("#chex").textContent = `${hex.toUpperCase()} · ${carta.nombre}`; $("#picker").value = hex;
+        $$("#swatches .sw").forEach(b => b.classList.toggle("on", b.dataset.hex.toLowerCase() === hex.toLowerCase()));
+        $("#cotizar").href = "#calculadora?" + (carta.producto ? "p=" + encodeURIComponent(carta.producto) + "&" : "") + "color=" + encodeURIComponent(nombre);
+        $("#pedir").href = waLink(D().empresa.whatsapp, `Hola, probé el color ${nombre} (${hex.toUpperCase()}) de ${carta.nombre} en el simulador de la app y quiero cotizarlo.`);
       };
-      setColor(params.c || Sim.color);
-      $$(".swatches .sw").forEach(b => b.onclick = () => setColor(b.dataset.hex, b.dataset.n));
+      const elegirCarta = (c, hex) => {
+        carta = c; Vistas._carta = c.id;
+        $$("#cartas button").forEach(b => { const on = b.dataset.carta === c.id; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+        $("#cartanom").textContent = "Colores " + c.nombre; $("#cartacant").textContent = c.colores.length + " colores"; $("#cartadesc").textContent = c.descripcion || "";
+        $("#swatches").innerHTML = c.colores.map(x => `<button class="sw" title="${esc(x.nombre)}" aria-label="${esc(x.nombre)}" style="background:${esc(x.hex)}" data-hex="${esc(x.hex)}" data-n="${esc(x.nombre)}"></button>`).join("");
+        $$("#swatches .sw").forEach(b => b.onclick = () => setColor(b.dataset.hex, b.dataset.n));
+        const inicial = hex ? c.colores.find(x => x.hex.toLowerCase() === hex.toLowerCase()) : null;
+        setColor(inicial ? inicial.hex : (hex || c.colores[0]?.hex || Sim.color), inicial?.nombre);
+      };
+      $$("#cartas button").forEach(b => b.onclick = () => elegirCarta(cartas.find(c => c.id === b.dataset.carta)));
+      elegirCarta(carta, params.c || null);
       $("#picker").oninput = (e) => setColor(e.target.value);
       $("#tol").oninput = (e) => Sim.tolerance = +e.target.value;
       $("#foto").onchange = (e) => e.target.files[0] && Sim.loadFile(e.target.files[0]);

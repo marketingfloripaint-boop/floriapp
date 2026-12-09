@@ -29,8 +29,8 @@
       if (bestScore < 2) {
         const prod = Store.data.productos.find(p => words(p.nombre).some(w => qw.has(w)));
         if (prod) return { texto: `${prod.nombre}: rinde ${prod.rendimiento} m² por galón por mano. ¿Quieres ver su ficha técnica?`, ir: "producto:" + prod.id, kbIndex: null };
-        const col = Store.data.colores.find(c => q.includes(norm(c.nombre)));
-        if (col) return { texto: `¡${col.nombre} es precioso! Pruébalo en el simulador.`, ir: "simulador", kbIndex: null };
+        const col = Store.todosColores().find(c => q.includes(norm(c.nombre)));
+        if (col) return { texto: `¡${col.nombre} (${col.carta}) es precioso! Pruébalo en el simulador.`, ir: "simulador?carta=" + col.cartaId + "&c=" + encodeURIComponent(col.hex), kbIndex: null };
         Store.addPendiente(texto.trim());
         return { texto: "Todavía estoy aprendiendo y no tengo esa respuesta. Ya la anoté para que el equipo Floripaint me enseñe. Mientras tanto, ¿te comunico con un asesor por WhatsApp?", ir: "whatsapp", kbIndex: null, desconocida: true };
       }

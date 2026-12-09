@@ -96,7 +96,10 @@
       const { data } = await this.sb.from("contenido").select("data").eq("id", 1).maybeSingle();
       if (data && data.data) {
         const keep = { supabaseUrl: url, supabaseAnonKey: key };
-        Store._data = data.data; Object.assign(Store._data.empresa, keep); Store.saveData();
+        Store._data = data.data; Object.assign(Store._data.empresa, keep);
+        // Secciones nuevas de la app que el contenido publicado aún no tiene
+        Object.entries(window.FLORI_DEFAULT).forEach(([k, v]) => { if (Store._data[k] === undefined) Store._data[k] = JSON.parse(JSON.stringify(v)); });
+        Store.saveData();
       }
       this.sb.auth.onAuthStateChange(() => { this._me = undefined; });
     },

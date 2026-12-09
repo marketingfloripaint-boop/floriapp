@@ -25,6 +25,12 @@
       }
       return this._data;
     },
+    /* Todos los colores de todas las cartas (sin repetir) */
+    todosColores() {
+      const vistos = new Set(); const out = [];
+      (this.data.cartas || []).forEach(c => c.colores.forEach(col => { const k = col.nombre + col.hex; if (!vistos.has(k)) { vistos.add(k); out.push({ ...col, carta: c.nombre, cartaId: c.id }); } }));
+      return out;
+    },
     saveData() { write("data", this._data); if (window.Datos) window.Datos.guardarContenido(); },
     resetData() { localStorage.removeItem(KEY + "data"); this._data = null; },
     importData(json) { this._data = JSON.parse(json); this.saveData(); },

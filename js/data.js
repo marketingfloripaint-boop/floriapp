@@ -8,7 +8,7 @@
    PROVISIONALES: reemplázalos por los reales de Floripaint.
    ===================================================================== */
 window.FLORI_DEFAULT = {
-  version: 2,   // súbelo cuando cambies este archivo para que los teléfonos tomen los cambios
+  version: 3,   // súbelo cuando cambies este archivo para que los teléfonos tomen los cambios
 
   empresa: {
     nombre: "Floripaint",
@@ -136,6 +136,23 @@ window.FLORI_DEFAULT = {
       stock: { principal: "disponible", valencia: "agotado", maracaibo: "disponible" }
     },
     {
+      id: "caucho-tipo-c",
+      nombre: "Caucho Tipo C",
+      categoria: "Caucho",
+      descripcion: "Pintura básica para mantenimiento y grandes superficies interiores.",
+      rendimiento: 25,
+      manosRecomendadas: 2,
+      precioGalon: 12, precioCunete: 52,
+      precioMayorGalon: 10, precioMayorCunete: 44,
+      ficha: {
+        acabado: "Mate", uso: "Interior", base: "Agua",
+        secadoTacto: "45 minutos", secadoRepinte: "3 horas",
+        dilucion: "15–20 % con agua", aplicacion: "Brocha o rodillo",
+        superficies: "Paredes interiores, techos", lavabilidad: "Baja", pdf: ""
+      },
+      stock: { principal: "disponible", valencia: "disponible", maracaibo: "agotado" }
+    },
+    {
       id: "esmalte-sintetico",
       nombre: "Esmalte Sintético Brillante",
       categoria: "Esmalte",
@@ -189,17 +206,57 @@ window.FLORI_DEFAULT = {
     }
   ],
 
-  /* Carta de colores (nombres de ejemplo). hex = color mostrado en el simulador */
-  colores: [
-    { nombre: "Blanco Nube", hex: "#F4F1EA" }, { nombre: "Arena del Caribe", hex: "#E3CFA6" },
-    { nombre: "Durazno", hex: "#F2B48C" },     { nombre: "Terracota", hex: "#C8603D" },
-    { nombre: "Rojo Floripaint", hex: "#E7004C" }, { nombre: "Mostaza", hex: "#D9A21B" },
-    { nombre: "Amarillo Sol", hex: "#F5D547" }, { nombre: "Verde Salvia", hex: "#9DB59A" },
-    { nombre: "Verde Selva", hex: "#2F6B4F" },  { nombre: "Menta", hex: "#B8E2D2" },
-    { nombre: "Turquesa Floripaint", hex: "#00B89E" },     { nombre: "Azul Cielo", hex: "#9CC9E8" },
-    { nombre: "Azul Marino", hex: "#1F3A5F" },  { nombre: "Lavanda", hex: "#B9A7D6" },
-    { nombre: "Rosa Palo", hex: "#E8B7BE" },    { nombre: "Gris Perla", hex: "#C9CBCC" },
-    { nombre: "Gris Grafito", hex: "#4A4E55" }, { nombre: "Negro Ébano", hex: "#1E1E1E" }
+  /* Cartas de colores por tipo de producto (nombres y tonos de EJEMPLO).
+     producto = id del producto en la lista de arriba (para calcular y cotizar). */
+  cartas: [
+    { id: "tipo-a", nombre: "Caucho Tipo A", producto: "caucho-premium",
+      descripcion: "Máxima cobertura y lavabilidad. Interior y exterior.",
+      colores: [
+        { nombre: "Blanco Nube", hex: "#F4F1EA" }, { nombre: "Arena del Caribe", hex: "#E3CFA6" },
+        { nombre: "Durazno", hex: "#F2B48C" }, { nombre: "Terracota", hex: "#C8603D" },
+        { nombre: "Rojo Floripaint", hex: "#E7004C" }, { nombre: "Mostaza", hex: "#D9A21B" },
+        { nombre: "Amarillo Sol", hex: "#F5D547" }, { nombre: "Verde Salvia", hex: "#9DB59A" },
+        { nombre: "Verde Selva", hex: "#2F6B4F" }, { nombre: "Menta", hex: "#B8E2D2" },
+        { nombre: "Turquesa Floripaint", hex: "#00B89E" }, { nombre: "Azul Cielo", hex: "#9CC9E8" },
+        { nombre: "Azul Marino", hex: "#1F3A5F" }, { nombre: "Lavanda", hex: "#B9A7D6" },
+        { nombre: "Rosa Palo", hex: "#E8B7BE" }, { nombre: "Gris Perla", hex: "#C9CBCC" },
+        { nombre: "Gris Grafito", hex: "#4A4E55" }, { nombre: "Negro Ébano", hex: "#1E1E1E" }
+      ] },
+    { id: "tipo-b", nombre: "Caucho Tipo B", producto: "caucho-economico",
+      descripcion: "Rendidor y económico para interiores y obras.",
+      colores: [
+        { nombre: "Blanco Hueso", hex: "#EFE9DC" }, { nombre: "Marfil", hex: "#F3E7C9" },
+        { nombre: "Beige Colonial", hex: "#D8C3A0" }, { nombre: "Melón", hex: "#F4B183" },
+        { nombre: "Salmón", hex: "#EE9A8A" }, { nombre: "Amarillo Pollito", hex: "#F7DC6F" },
+        { nombre: "Verde Pistacho", hex: "#C5DCA0" }, { nombre: "Verde Agua", hex: "#A8DCCF" },
+        { nombre: "Celeste", hex: "#AED6F1" }, { nombre: "Lila", hex: "#D2B4DE" },
+        { nombre: "Gris Nube", hex: "#D5D8DC" }, { nombre: "Ladrillo", hex: "#B5563A" }
+      ] },
+    { id: "tipo-c", nombre: "Caucho Tipo C", producto: "caucho-tipo-c",
+      descripcion: "Colores básicos para mantenimiento y grandes áreas.",
+      colores: [
+        { nombre: "Blanco", hex: "#F7F7F5" }, { nombre: "Crema", hex: "#F1E4C3" },
+        { nombre: "Amarillo", hex: "#F2C94C" }, { nombre: "Verde Claro", hex: "#A9CFA4" },
+        { nombre: "Azul Claro", hex: "#9BC1E0" }, { nombre: "Gris", hex: "#B9BBBD" },
+        { nombre: "Rosado", hex: "#F0B8C4" }, { nombre: "Ocre", hex: "#C9933F" }
+      ] },
+    { id: "esmalte", nombre: "Esmalte", producto: "esmalte-sintetico",
+      descripcion: "Brillante, para rejas, puertas, metal y madera.",
+      colores: [
+        { nombre: "Blanco Brillante", hex: "#FAFAFA" }, { nombre: "Negro Brillante", hex: "#141414" },
+        { nombre: "Rojo Bermellón", hex: "#D62718" }, { nombre: "Azul Real", hex: "#1F4E9C" },
+        { nombre: "Verde Bandera", hex: "#1E7B3C" }, { nombre: "Amarillo Caterpillar", hex: "#F2B705" },
+        { nombre: "Naranja", hex: "#EE7523" }, { nombre: "Marrón Chocolate", hex: "#5A3A26" },
+        { nombre: "Gris Plata", hex: "#A7ABB0" }, { nombre: "Aluminio", hex: "#C3C7CB" },
+        { nombre: "Turquesa", hex: "#00A79D" }, { nombre: "Vinotinto", hex: "#6E1423" }
+      ] },
+    { id: "impermeabilizante", nombre: "Impermeabilizante", producto: "impermeabilizante",
+      descripcion: "Para techos y platabandas.",
+      colores: [
+        { nombre: "Blanco Térmico", hex: "#F5F5F2" }, { nombre: "Rojo Teja", hex: "#A9432D" },
+        { nombre: "Gris Concreto", hex: "#8E9196" }, { nombre: "Verde Techo", hex: "#4F7B5A" },
+        { nombre: "Terracota", hex: "#B9643F" }
+      ] }
   ],
 
   /* Niveles de cliente según compras acumuladas (en USD) */

@@ -87,10 +87,16 @@
     },
 
     colores() {
-      const { esc } = F();
-      return `<div class="card"><h3>Carta de colores del simulador</h3>
-        ${D().colores.map((c, i) => `<div class="row" style="margin-bottom:6px"><input type="color" value="${esc(c.hex)}" data-ch="${i}" style="width:56px"><input value="${esc(c.nombre)}" data-cn="${i}" style="flex:1"><button class="btn sec sm" data-cd="${i}">✕</button></div>`).join("")}
-        <button class="btn full" id="addcol">+ Agregar color</button></div>`;
+      const { esc } = F(); const prods = D().productos;
+      return `<p class="muted">Cada carta es una pestaña del simulador. Asóciala a un producto para que "Calcular" y "Cotizar" usen su rendimiento y precio.</p>
+        ${D().cartas.map((c, i) => `<details ${i === abierto ? "open" : ""}><summary>🎨 ${esc(c.nombre)} · ${c.colores.length} colores</summary>
+          ${campos(c, [["nombre", "Nombre de la pestaña"], ["descripcion", "Descripción corta"]])}
+          <label>Producto asociado</label><select data-cprod="${i}"><option value="">— Ninguno —</option>${prods.map(p => `<option value="${esc(p.id)}" ${p.id === c.producto ? "selected" : ""}>${esc(p.nombre)}</option>`).join("")}</select>
+          <h3 style="margin-top:12px">Colores</h3>
+          ${c.colores.map((col, j) => `<div class="row" style="margin-bottom:6px"><input type="color" value="${esc(col.hex)}" data-ch="${i}:${j}" style="width:56px" aria-label="Tono"><input value="${esc(col.nombre)}" data-cn="${i}:${j}" style="flex:1" aria-label="Nombre del color"><button class="btn sec sm" data-cd="${i}:${j}" aria-label="Quitar color">✕</button></div>`).join("")}
+          <div class="row"><button class="btn sm" data-addcol="${i}">+ Agregar color</button><button class="btn sec sm" data-delcarta="${i}">🗑️ Eliminar carta</button></div>
+        </details>`).join("")}
+        <button class="btn full" id="addcarta">+ Agregar tipo de producto</button>`;
     },
 
     async clientes() {
@@ -172,7 +178,7 @@
   /* Acciones de cada pestaña */
   function bind() {
     const { $, $$, toast, conLeaflet, fileToDataURL, esc } = F();
-    const on = (sel, fn) => $$(sel).forEach(el => el.addEventListener(el.tagName === "FORM" ? "submit" : el.tagName === "TEXTAREA" || el.tagName === "INPUT" ? "change" : "click", (e) => { if (el.tagName === "FORM") e.preventDefault(); fn(el, e); }));
+    const on = (sel, fn) => $$(sel).forEach(el => el.addEventListener(el.tagName === "FORM" ? "submit" : el.tagName === "TEXTAREA" || el.tagName === "INPUT" || el.tagName === "SELECT" ? "change" : "click", (e) => { if (el.tagName === "FORM") e.preventDefault(); fn(el, e); }));
     const re = () => render();
 
     on("#comoof", async () => { await Datos.actAsOficial(); location.hash = "#mensajes"; });
@@ -204,10 +210,14 @@
     on("[data-delprod]", (el) => { if (confirmar("¿Eliminar este producto?")) { D().productos.splice(+el.dataset.delprod, 1); Store.saveData(); re(); } });
     on("#addprod", () => { D().productos.push({ id: "prod-" + Store.uid(), nombre: "Nuevo producto", categoria: "Caucho", descripcion: "", rendimiento: 35, manosRecomendadas: 2, precioGalon: 0, precioCunete: 0, precioMayorGalon: 0, precioMayorCunete: 0, ficha: {}, stock: {} }); Store.saveData(); abierto = D().productos.length - 1; re(); });
     // Colores
-    on("[data-ch]", (el) => { D().colores[el.dataset.ch].hex = el.value; Store.saveData(); });
-    on("[data-cn]", (el) => { D().colores[el.dataset.cn].nombre = el.value; Store.saveData(); });
-    on("[data-cd]", (el) => { D().colores.splice(+el.dataset.cd, 1); Store.saveData(); re(); });
-    on("#addcol", () => { D().colores.push({ nombre: "Nuevo color", hex: "#888888" }); Store.saveData(); re(); });
+    const ij = (v) => v.split(":").map(Number);
+    on("[data-ch]", (el) => { const [i, j] = ij(el.dataset.ch); D().cartas[i].colores[j].hex = el.value; Store.saveData(); });
+    on("[data-cn]", (el) => { const [i, j] = ij(el.dataset.cn); D().cartas[i].colores[j].nombre = el.value; Store.saveData(); });
+    on("[data-cd]", (el) => { const [i, j] = ij(el.dataset.cd); D().cartas[i].colores.splice(j, 1); Store.saveData(); abierto = i; re(); });
+    on("[data-addcol]", (el) => { const i = +el.dataset.addcol; D().cartas[i].colores.push({ nombre: "Nuevo color", hex: "#888888" }); Store.saveData(); abierto = i; re(); });
+    on("[data-cprod]", (el) => { D().cartas[+el.dataset.cprod].producto = el.value; Store.saveData(); toast("Guardado ✓"); });
+    on("[data-delcarta]", (el) => { if (confirmar("¿Eliminar este tipo de producto y sus colores?")) { D().cartas.splice(+el.dataset.delcarta, 1); Store.saveData(); abierto = false; re(); } });
+    on("#addcarta", () => { D().cartas.push({ id: "carta-" + Store.uid(), nombre: "Nuevo tipo", producto: "", descripcion: "", colores: [{ nombre: "Blanco", hex: "#F7F7F5" }] }); Store.saveData(); abierto = D().cartas.length - 1; re(); });
     // Clientes
     const sp = (x) => x.split("|");
     on("[data-okc]", (el) => seguro(() => Datos.compraAccion(sp(el.dataset.okc)[0], sp(el.dataset.okc)[1], "validar")));
@@ -259,7 +269,7 @@
       return;
     }
     F().mapas.forEach(m => m.remove()); F().mapas.length = 0;
-    const nombres = { empresa: "🏢 Empresa", sedes: "📍 Sedes", productos: "🪣 Productos", colores: "🎨 Colores", clientes: "🏅 Clientes", vendedores: "🪪 Vendedores", mayoristas: "🏗️ Mayoristas", asistente: "🤖 Asistente", medicion: "📈 Medición", datos: "💾 Datos" };
+    const nombres = { empresa: "🏢 Empresa", sedes: "📍 Sedes", productos: "🪣 Productos", colores: "🎨 Cartas de colores", clientes: "🏅 Clientes", vendedores: "🪪 Vendedores", mayoristas: "🏗️ Mayoristas", asistente: "🤖 Asistente", medicion: "📈 Medición", datos: "💾 Datos" };
     const [sol, pend] = await Promise.all([Datos.solicitudes().catch(() => []), Datos.pendientes().catch(() => [])]);
     const pendV = sol.filter(s => s.estado === "pendiente").length;
     vista.innerHTML = `<div class="row"><h2 style="flex:1">⚙️ Panel de Floripaint</h2><button class="btn sec sm" id="outadm">Salir</button></div>
