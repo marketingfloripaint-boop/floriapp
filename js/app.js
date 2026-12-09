@@ -1,0 +1,568 @@
+/* =====================================================================
+   FLORIAPP · APLICACIÓN PRINCIPAL
+   Cada pantalla es una función dentro de "Vistas". La URL (#sedes,
+   #producto/id…) decide qué pantalla se muestra.
+   ===================================================================== */
+(function () {
+  const D = () => Store.data;
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const vista = $("#vista");
+  const fmt = (n, d = 1) => Number(n).toLocaleString("es", { maximumFractionDigits: d });
+  const money = (n) => "$" + Number(n).toLocaleString("es", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const norm = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const toast = (t) => { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2400); };
+  const waLink = (num, text) => `https://wa.me/${String(num).replace(/\D/g, "")}?text=${encodeURIComponent(text || "")}`;
+  const stars = (n) => "★★★★★".slice(0, Math.round(n)) + "☆☆☆☆☆".slice(0, 5 - Math.round(n));
+  const stockLabel = { disponible: ["Disponible", "ok"], pocas: ["Pocas unidades", "pocas"], agotado: ["Agotado", "agotado"] };
+  let mapas = [];
+
+  /* Reduce fotos para guardarlas en el teléfono */
+  function fileToDataURL(file, max = 700) {
+    return new Promise((res) => {
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement("canvas"); c.width = img.width * s; c.height = img.height * s;
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", 0.7));
+      };
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  /* ---------------- Perfil oficial (único) ---------------- */
+  const userBadge = (u) => u.rol === "oficial" ? ` <span class="badge-of">OFICIAL</span>` : u.rol === "admin" ? ` <span class="badge-of">EQUIPO ${esc(D().empresa.nombre).toUpperCase()}</span>` :
+    (u.vendedor && u.vendedor.estado === "verificado") ? ` <span class="badge-v" title="Vendedor verificado">✓</span>` : "";
+
+  /* ---------------- Tema, píxel, SEO ---------------- */
+  function aplicarConfig() {
+    const e = D().empresa;
+    document.documentElement.style.setProperty("--primario", e.colorPrimario);
+    document.documentElement.style.setProperty("--secundario", e.colorSecundario);
+    $("#marca").textContent = e.nombre;
+    $("#fabwa").href = waLink(e.whatsapp, `Hola ${e.nombre}, vengo desde la app y quisiera información.`);
+    // Píxel de Meta
+    if (e.metaPixelId && !window.fbq) {
+      !function (f, b, en, v, n, t, s) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments) };
+        if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = "2.0"; n.queue = []; t = b.createElement(en); t.async = !0;
+        t.src = v; s = b.getElementsByTagName(en)[0]; s.parentNode.insertBefore(t, s) }(window, document, "script", "https://connect.facebook.net/en_US/fbevents.js");
+      window.fbq("init", e.metaPixelId); window.fbq("track", "PageView");
+    }
+    // Datos estructurados para Google ("pintura cerca de mí")
+    let ld = $("#ld-sedes"); if (!ld) { ld = document.createElement("script"); ld.type = "application/ld+json"; ld.id = "ld-sedes"; document.head.appendChild(ld); }
+    ld.textContent = JSON.stringify(D().sedes.map(s => ({
+      "@context": "https://schema.org", "@type": "HardwareStore", name: s.nombre, description: s.descripcion,
+      telephone: s.telefono, url: e.web, image: s.fotos[0] || undefined,
+      address: { "@type": "PostalAddress", streetAddress: s.direccion, addressLocality: s.ciudad },
+      geo: { "@type": "GeoCoordinates", latitude: s.lat, longitude: s.lng },
+      aggregateRating: s.rating ? { "@type": "AggregateRating", ratingValue: s.rating, reviewCount: Math.max(1, s.resenas.length) } : undefined,
+      sameAs: s.googleBusinessUrl ? [s.googleBusinessUrl] : undefined
+    })));
+  }
+
+  /* ---------------- Buscador ---------------- */
+  function buscar(q) {
+    q = norm(q.trim()); if (!q) return [];
+    const r = [];
+    const secciones = [
+      ["🎨", "Simulador de pared", "Prueba colores en tu pared", "#simulador", "simular color pared probar"],
+      ["🧮", "Calculadora de pintura", "Metros → galones o cuñetes", "#calculadora", "calcular galones cuñetes metros rendimiento"],
+      ["📍", "Sedes y horarios", "Mapa de sucursales", "#sedes", "sucursal tienda mapa horario direccion cerca"],
+      ["🏗️", "Mayoristas", "Ferreterías y contratistas", "#mayoristas", "mayor ferreteria contratista precio lista"],
+      ["🪪", "Vendedores verificados", "Compra con confianza", "#vendedores", "vendedor verificado revendedor"],
+      ["💬", "Mensajes", "Chatea con vendedores", "#mensajes", "mensaje chat"],
+      ["👤", "Mi perfil y nivel", "Bronce, Plata, Oro, Diamante", "#perfil", "perfil nivel puntos cuenta"]
+    ];
+    secciones.forEach(([ic, t, s, h, k]) => { if (norm(t + " " + k).includes(q)) r.push({ ic, t, s, h }); });
+    D().productos.forEach(p => { if (norm(p.nombre + " " + p.categoria + " " + p.descripcion).includes(q)) r.push({ ic: "🪣", t: p.nombre, s: `${p.categoria} · rinde ${p.rendimiento} m²/gal`, h: "#producto/" + p.id }); });
+    D().colores.forEach(c => { if (norm(c.nombre).includes(q)) r.push({ ic: `<span style="display:inline-block;width:20px;height:20px;border-radius:6px;background:${esc(c.hex)}"></span>`, t: c.nombre, s: "Probar en el simulador", h: "#simulador?c=" + encodeURIComponent(c.hex), raw: true }); });
+    D().sedes.forEach(s => { if (norm(s.nombre + " " + s.ciudad + " " + s.direccion).includes(q)) r.push({ ic: "📍", t: s.nombre, s: s.direccion, h: "#sede/" + s.id }); });
+    return r.slice(0, 12);
+  }
+
+  /* =================================================================== */
+  const Vistas = {
+    async inicio() {
+      const e = D().empresa; const u = await Datos.me().catch(() => null);
+      vista.innerHTML = `
+        <section class="hero">
+          <h1>${u ? "¡Hola, " + esc(u.nombre.split(" ")[0]) + "!" : esc(e.eslogan)}</h1>
+          <p>¿Qué quieres hacer hoy?</p>
+          <div class="search"><input id="q" type="search" placeholder="Busca productos, colores, sedes…" autocomplete="off" aria-label="Buscar"></div>
+          <div class="results hidden" id="res"></div>
+        </section>
+        <div class="grid">
+          <a class="tile wa" data-wa href="${waLink(e.whatsapp, "Hola " + e.nombre + ", quisiera información.")}" target="_blank" rel="noopener"><span class="ic">💬</span><b>WhatsApp Business</b><small>Habla con un asesor</small></a>
+          <a class="tile" href="#simulador"><span class="ic">🎨</span><b>Simular mi pared</b><small>Elige un color y míralo</small></a>
+          <a class="tile" href="#calculadora"><span class="ic">🧮</span><b>Calculadora</b><small>m² → galones o cuñetes</small></a>
+          <a class="tile" href="#sedes"><span class="ic">📍</span><b>Sedes</b><small>Mapa, horario y reseñas</small></a>
+          <a class="tile" href="#catalogo"><span class="ic">🪣</span><b>Productos</b><small>Fichas técnicas y stock</small></a>
+          <a class="tile" href="#mayoristas"><span class="ic">🏗️</span><b>Mayoristas</b><small>Ferreterías y contratistas</small></a>
+          <a class="tile" href="#vendedores"><span class="ic">🪪</span><b>Vendedores</b><small>Perfiles verificados</small></a>
+          <a class="tile" href="#mensajes"><span class="ic">✉️</span><b>Mensajes</b><small>Chatea con vendedores</small></a>
+          <a class="tile" href="#perfil"><span class="ic">🏅</span><b>Mi nivel</b><small>Beneficios por compras</small></a>
+        </div>
+        <a class="card row" href="#oficial" style="margin-top:12px;text-decoration:none;color:inherit">
+          <span class="avatar" style="background:var(--primario)">F</span>
+          <div style="flex:1"><b>${esc(e.nombre)}</b> <span class="badge-of">OFICIAL</span><div class="muted">@${esc(e.usuario)} · Perfil principal</div></div><span>›</span>
+        </a>`;
+      const q = $("#q"), res = $("#res");
+      q.addEventListener("input", () => {
+        const r = buscar(q.value);
+        res.classList.toggle("hidden", !q.value.trim());
+        res.innerHTML = r.length ? r.map(x => `<a href="${x.h}"><span>${x.raw ? x.ic : esc(x.ic)}</span><span><b>${esc(x.t)}</b><br><small>${esc(x.s)}</small></span></a>`).join("")
+          : `<a href="#" id="askbot"><span>🤖</span><span><b>Preguntarle a Flori</b><br><small>No encontré “${esc(q.value)}”. Toca para preguntarle al asistente.</small></span></a>`;
+        const ab = $("#askbot"); if (ab) ab.onclick = (ev) => { ev.preventDefault(); Bot.open(q.value); };
+      });
+    },
+
+    oficial() {
+      const e = D().empresa;
+      vista.innerHTML = `
+        <div class="card" style="text-align:center">
+          <div class="avatar" style="width:84px;height:84px;font-size:2rem;margin:0 auto 8px;background:var(--primario)">F</div>
+          <h2>${esc(e.nombre)} <span class="badge-of">OFICIAL</span></h2>
+          <div class="muted">@${esc(e.usuario)} · Perfil principal y único</div>
+          <p>${esc(e.descripcion)}</p>
+          <div class="row" style="justify-content:center">
+            <a class="btn wa" data-wa href="${waLink(e.whatsapp, "Hola " + e.nombre)}" target="_blank" rel="noopener">WhatsApp</a>
+            <button class="btn sec" id="msgof">Enviar mensaje</button>
+            ${e.instagram ? `<a class="btn sec" href="https://instagram.com/${esc(e.instagram)}" target="_blank" rel="noopener">Instagram</a>` : ""}
+          </div>
+        </div>
+        <h3>Nuestras sedes</h3>
+        <div class="card list">${D().sedes.map(s => `<a href="#sede/${esc(s.id)}"><span>📍</span><span style="flex:1"><b>${esc(s.nombre)}</b><br><small class="muted">${esc(s.direccion)}</small></span><span class="stars">${stars(s.rating || 0)}</span></a>`).join("")}</div>`;
+      $("#msgof").onclick = () => abrirChatCon(Datos.OFICIAL, e.nombre);
+    },
+
+    simulador(params) {
+      const cols = D().colores;
+      vista.innerHTML = `
+        <h2>🎨 Simula tu pared</h2>
+        <p class="muted">1) Elige un color · 2) Toca la pared · Puedes usar una foto de tu casa.</p>
+        <div class="simwrap"><canvas id="sim" aria-label="Habitación para pintar"></canvas><div class="hint" id="hint">Toca una pared para pintarla</div></div>
+        <div class="row" style="margin-top:10px">
+          <span class="sw on" style="width:34px;height:34px;flex:none;background:${esc(Sim.color)}" id="actual"></span>
+          <div style="flex:1"><div class="colorname" id="cname">Turquesa</div><div class="muted" id="chex"></div></div>
+          <input type="color" id="picker" value="${esc(Sim.color)}" style="width:56px" aria-label="Elegir cualquier color">
+        </div>
+        <div class="swatches">${cols.map(c => `<button class="sw" title="${esc(c.nombre)}" style="background:${esc(c.hex)}" data-hex="${esc(c.hex)}" data-n="${esc(c.nombre)}"></button>`).join("")}</div>
+        <div class="card">
+          <label for="tol">Precisión al seleccionar la pared</label>
+          <input type="range" id="tol" min="8" max="80" value="${Sim.tolerance}">
+          <div class="muted">Si se pinta de más, baja la precisión; si quedan huecos, súbela.</div>
+        </div>
+        <div class="two">
+          <label class="btn sec" style="margin:0">📷 Usar mi foto<input type="file" accept="image/*" id="foto" hidden></label>
+          <button class="btn sec" id="ejemplo">🛋️ Sala de ejemplo</button>
+          <button class="btn sec" id="deshacer">↩️ Deshacer</button>
+          <button class="btn sec" id="antes">👁️ Antes / Después</button>
+          <button class="btn sec" id="bajar">⬇️ Guardar imagen</button>
+          <a class="btn" id="cotizar" href="#calculadora">🧮 Calcular pintura</a>
+        </div>
+        <a class="btn wa full" style="margin-top:10px" id="pedir" target="_blank" rel="noopener">Pedir este color por WhatsApp</a>`;
+      Sim.mount($("#sim"));
+      let nombre = "Personalizado";
+      const setColor = (hex, n) => {
+        Sim.color = hex; nombre = n || (cols.find(c => c.hex.toLowerCase() === hex.toLowerCase()) || {}).nombre || "Personalizado";
+        $("#actual").style.background = hex; $("#cname").textContent = nombre; $("#chex").textContent = hex.toUpperCase(); $("#picker").value = hex;
+        $$(".swatches .sw").forEach(b => b.classList.toggle("on", b.dataset.hex.toLowerCase() === hex.toLowerCase()));
+        $("#cotizar").href = "#calculadora?color=" + encodeURIComponent(nombre);
+        $("#pedir").href = waLink(D().empresa.whatsapp, `Hola, probé el color ${nombre} (${hex.toUpperCase()}) en el simulador de la app y quiero cotizarlo.`);
+      };
+      setColor(params.c || Sim.color);
+      $$(".swatches .sw").forEach(b => b.onclick = () => setColor(b.dataset.hex, b.dataset.n));
+      $("#picker").oninput = (e) => setColor(e.target.value);
+      $("#tol").oninput = (e) => Sim.tolerance = +e.target.value;
+      $("#foto").onchange = (e) => e.target.files[0] && Sim.loadFile(e.target.files[0]);
+      $("#ejemplo").onclick = () => Sim.loadScene();
+      $("#deshacer").onclick = () => Sim.undo();
+      $("#antes").onclick = () => { Sim.showOriginal = !Sim.showOriginal; Sim.render(); $("#antes").textContent = Sim.showOriginal ? "👁️ Ver pintado" : "👁️ Antes / Después"; };
+      $("#bajar").onclick = () => Sim.download();
+      $("#pedir").addEventListener("click", () => Store.track("whatsapp", { origen: "simulador", color: nombre }));
+      Sim.onChange = () => { $("#hint").classList.add("hidden"); Store.track("simulador", { color: nombre }); };
+    },
+
+    catalogo() {
+      const cats = [...new Set(D().productos.map(p => p.categoria))];
+      vista.innerHTML = `<h2>🪣 Productos</h2>
+        <div class="tabs" id="cats"><button class="on" data-c="">Todos</button>${cats.map(c => `<button data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+        <div id="lista"></div>`;
+      const pintar = (cat) => {
+        $("#lista").innerHTML = D().productos.filter(p => !cat || p.categoria === cat).map(p => `
+          <a class="card row" href="#producto/${esc(p.id)}" style="text-decoration:none;color:inherit">
+            <span style="font-size:2rem">🪣</span>
+            <div style="flex:1"><b>${esc(p.nombre)}</b><div class="muted">${esc(p.categoria)} · rinde ${fmt(p.rendimiento)} m²/galón</div>
+            <div class="muted">Galón ${money(p.precioGalon)} · Cuñete ${money(p.precioCunete)}</div></div><span>›</span></a>`).join("");
+      };
+      pintar("");
+      $$("#cats button").forEach(b => b.onclick = () => { $$("#cats button").forEach(x => x.classList.remove("on")); b.classList.add("on"); pintar(b.dataset.c); });
+    },
+
+    producto(params, id) {
+      const p = D().productos.find(x => x.id === id); if (!p) return Vistas.catalogo();
+      const f = p.ficha || {};
+      const filas = [["Acabado", f.acabado], ["Uso", f.uso], ["Base", f.base], ["Rendimiento", `${p.rendimiento} m² por galón por mano`],
+        ["Manos recomendadas", p.manosRecomendadas], ["Secado al tacto", f.secadoTacto], ["Repintado", f.secadoRepinte],
+        ["Dilución", f.dilucion], ["Aplicación", f.aplicacion], ["Superficies", f.superficies], ["Lavabilidad", f.lavabilidad]].filter(r => r[1]);
+      vista.innerHTML = `
+        <a href="#catalogo" class="muted">‹ Productos</a>
+        <div class="card"><h2>${esc(p.nombre)}</h2><span class="pill">${esc(p.categoria)}</span><p>${esc(p.descripcion)}</p>
+          <div class="two"><div class="card" style="margin:0;text-align:center"><div class="muted">Galón</div><b>${money(p.precioGalon)}</b></div>
+          <div class="card" style="margin:0;text-align:center"><div class="muted">Cuñete (${D().galonesPorCunete} gal)</div><b>${money(p.precioCunete)}</b></div></div>
+        </div>
+        <div class="card"><h3>📄 Ficha técnica</h3><table class="h">${filas.map(r => `<tr><td class="muted">${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</table>
+          ${f.pdf ? `<a class="btn sec full" style="margin-top:10px" href="${esc(f.pdf)}" target="_blank" rel="noopener">Descargar ficha técnica (PDF)</a>` : ""}</div>
+        <div class="card"><h3>📦 Disponibilidad por sede</h3><div id="stock" class="list"></div>
+          <div class="muted" style="margin-top:6px">${D().empresa.inventarioApiUrl ? "Inventario en tiempo real." : "Disponibilidad referencial. Confírmala por WhatsApp."}</div></div>
+        <div class="two"><a class="btn" href="#calculadora?p=${esc(p.id)}">🧮 Calcular cuánto necesito</a>
+          <a class="btn wa" data-wa target="_blank" rel="noopener" href="${waLink(D().empresa.whatsapp, "Hola, quiero cotizar " + p.nombre)}">Cotizar</a></div>`;
+      const pintarStock = (stock) => {
+        $("#stock").innerHTML = D().sedes.map(s => { const st = stockLabel[stock[s.id]] || ["Consultar", ""];
+          return `<div><span style="flex:1">${esc(s.nombre)}</span><span class="pill ${st[1]}">${st[0]}</span></div>`; }).join("");
+      };
+      pintarStock(p.stock || {});
+      cargarInventario(p).then(s => s && pintarStock(s));
+    },
+
+    calculadora(params) {
+      const prods = D().productos; const gpc = D().galonesPorCunete;
+      vista.innerHTML = `
+        <h2>🧮 Calculadora de pintura</h2>
+        <div class="card">
+          <label for="prod">Producto</label>
+          <select id="prod">${prods.map(p => `<option value="${esc(p.id)}" ${params.p === p.id ? "selected" : ""}>${esc(p.nombre)} (${p.rendimiento} m²/gal)</option>`).join("")}</select>
+          ${params.color ? `<p class="muted">Color elegido: <b>${esc(params.color)}</b></p>` : ""}
+          <div class="tabs" style="margin-top:12px" id="modo"><button class="on" data-m="area">Ya sé los m²</button><button data-m="paredes">Medir paredes</button></div>
+          <div id="m-area"><label for="m2">Metros cuadrados a pintar</label><input id="m2" type="number" inputmode="decimal" min="0" placeholder="Ej: 60"></div>
+          <div id="m-paredes" class="hidden">
+            <div id="paredes"></div>
+            <button class="btn sec sm" id="addpared">+ Agregar pared</button>
+            <label for="desc">Descontar puertas y ventanas (m²)</label><input id="desc" type="number" inputmode="decimal" value="0" min="0">
+          </div>
+          <label for="manos">Número de manos</label><input id="manos" type="number" min="1" max="5">
+        </div>
+        <div class="resultado" id="res"></div>
+        <a class="btn wa full" style="margin-top:12px" id="pedir" target="_blank" rel="noopener">Pedir esta cantidad por WhatsApp</a>
+        <p class="muted">El rendimiento real varía según la porosidad y el estado de la superficie. Recomendamos aplicar fondo sellador en superficies nuevas.</p>`;
+      const paredes = [{ a: 4, h: 2.6 }];
+      let modo = "area";
+      const pintarParedes = () => {
+        $("#paredes").innerHTML = paredes.map((w, i) => `<div class="wallrow"><div><label>Ancho (m)</label><input data-i="${i}" data-k="a" type="number" inputmode="decimal" value="${w.a}"></div>
+          <div><label>Alto (m)</label><input data-i="${i}" data-k="h" type="number" inputmode="decimal" value="${w.h}"></div>
+          <button class="btn sec sm" data-del="${i}" aria-label="Quitar pared">✕</button></div>`).join("");
+        $$("#paredes input").forEach(inp => inp.oninput = () => { paredes[inp.dataset.i][inp.dataset.k] = +inp.value || 0; calc(); });
+        $$("#paredes [data-del]").forEach(b => b.onclick = () => { paredes.splice(+b.dataset.del, 1); pintarParedes(); calc(); });
+      };
+      const calc = () => {
+        const p = prods.find(x => x.id === $("#prod").value);
+        if (!$("#manos").value || calc.last !== p.id) { $("#manos").value = p.manosRecomendadas; calc.last = p.id; }
+        const manos = Math.max(1, +$("#manos").value || 1);
+        let m2 = modo === "area" ? (+$("#m2").value || 0) : Math.max(0, paredes.reduce((s, w) => s + w.a * w.h, 0) - (+$("#desc").value || 0));
+        const gal = (m2 * manos) / p.rendimiento;
+        const galCompra = Math.ceil(gal * 4) / 4;                      // redondeo a cuartos
+        const cun = Math.floor(Math.ceil(gal) / gpc); const galSueltos = Math.ceil(gal) - cun * gpc;
+        const costoMix = cun * p.precioCunete + galSueltos * p.precioGalon;
+        const costoGal = Math.ceil(gal) * p.precioGalon;
+        const mejor = galSueltos * p.precioGalon > p.precioCunete ? { c: cun + 1, g: 0 } : { c: cun, g: galSueltos };
+        const costo = Math.min(costoMix, (cun + 1) * p.precioCunete);
+        const txt = [mejor.c ? `${mejor.c} cuñete${mejor.c > 1 ? "s" : ""}` : "", mejor.g ? `${mejor.g} galón${mejor.g > 1 ? "es" : ""}` : ""].filter(Boolean).join(" + ") || "—";
+        $("#res").innerHTML = m2 > 0 ? `
+          <div class="muted">${fmt(m2)} m² × ${manos} mano${manos > 1 ? "s" : ""} ÷ ${p.rendimiento} m²/gal</div>
+          <div class="big">${fmt(gal, 2)} galones</div>
+          <div>Te recomendamos llevar: <b>${txt}</b></div>
+          <div class="muted">Costo aproximado: <b>${money(costo)}</b>${costoGal > costo ? ` (ahorras ${money(costoGal - costo)} frente a comprar sólo galones)` : ""}</div>`
+          : `<div class="muted">Escribe los metros para ver el resultado.</div>`;
+        $("#pedir").href = waLink(D().empresa.whatsapp, `Hola, calculé en la app: ${fmt(m2)} m² con ${p.nombre}${params.color ? " color " + params.color : ""}, ${manos} manos. Necesito ${txt}.`);
+        if (m2 > 0) { clearTimeout(calc.t); calc.t = setTimeout(() => Store.track("calculo", { producto: p.id, m2 }), 1500); }
+      };
+      $$("#modo button").forEach(b => b.onclick = () => { modo = b.dataset.m; $$("#modo button").forEach(x => x.classList.toggle("on", x === b));
+        $("#m-area").classList.toggle("hidden", modo !== "area"); $("#m-paredes").classList.toggle("hidden", modo !== "paredes"); calc(); });
+      $("#addpared").onclick = () => { paredes.push({ a: 3, h: 2.6 }); pintarParedes(); calc(); };
+      ["#prod", "#m2", "#manos", "#desc"].forEach(s => $(s).addEventListener("input", calc));
+      $("#pedir").addEventListener("click", () => Store.track("whatsapp", { origen: "calculadora" }));
+      pintarParedes(); calc();
+    },
+
+    sedes() {
+      vista.innerHTML = `<h2>📍 Nuestras sedes</h2><div id="mapa"></div>
+        <button class="btn sec full" id="cerca" style="margin-bottom:12px">🧭 Buscar la sede más cercana a mí</button>
+        <div id="lista">${D().sedes.map(s => tarjetaSede(s)).join("")}</div>`;
+      conLeaflet(() => {
+        const m = L.map("mapa"); mapas.push(m);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(m);
+        const pts = D().sedes.map(s => { L.marker([s.lat, s.lng]).addTo(m).bindPopup(`<b>${esc(s.nombre)}</b><br>${esc(s.direccion)}<br><a href="#sede/${esc(s.id)}">Ver sede</a>`); return [s.lat, s.lng]; });
+        if (pts.length) m.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
+      });
+      $("#cerca").onclick = () => {
+        if (!navigator.geolocation) return toast("Tu teléfono no permite ubicación");
+        navigator.geolocation.getCurrentPosition(pos => {
+          const { latitude: la, longitude: lo } = pos.coords;
+          const dist = (s) => Math.hypot(s.lat - la, (s.lng - lo) * Math.cos(la * Math.PI / 180)) * 111;
+          const orden = [...D().sedes].sort((a, b) => dist(a) - dist(b));
+          $("#lista").innerHTML = orden.map(s => tarjetaSede(s, dist(s))).join("");
+          if (mapas[0]) mapas[0].setView([orden[0].lat, orden[0].lng], 13);
+        }, () => toast("No pudimos obtener tu ubicación"));
+      };
+    },
+
+    sede(params, id) {
+      const s = D().sedes.find(x => x.id === id); if (!s) return Vistas.sedes();
+      const dir = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
+      vista.innerHTML = `<a href="#sedes" class="muted">‹ Sedes</a>
+        <div class="card"><h2>${esc(s.nombre)}</h2>
+          <div><span class="stars">${stars(s.rating || 0)}</span> <b>${s.rating || "–"}</b> <span class="muted">(${s.resenas.length} reseñas)</span></div>
+          <p>${esc(s.descripcion)}</p><p class="muted">📍 ${esc(s.direccion)}, ${esc(s.ciudad)}<br>📞 ${esc(s.telefono)}</p>
+          <div class="two"><a class="btn" href="${dir}" target="_blank" rel="noopener">🧭 Cómo llegar</a>
+          <a class="btn wa" data-wa target="_blank" rel="noopener" href="${waLink(s.whatsapp || D().empresa.whatsapp, "Hola " + s.nombre + ", quisiera información.")}">WhatsApp</a></div>
+          ${s.googleBusinessUrl ? `<a class="btn sec full" style="margin-top:10px" href="${esc(s.googleBusinessUrl)}" target="_blank" rel="noopener">Ver perfil en Google</a>` : ""}
+        </div>
+        <div class="minimap" id="mm"></div>
+        <div class="card"><h3>🕒 Horario</h3><table class="h">${s.horario.map(h => `<tr><td>${esc(h.dia)}</td><td>${esc(h.horas)}</td></tr>`).join("")}</table></div>
+        ${s.fotos.length ? `<div class="card"><h3>📷 Fotos</h3><div class="fotos">${s.fotos.map(f => `<img src="${esc(f)}" alt="Foto de ${esc(s.nombre)}" loading="lazy">`).join("")}</div></div>` : ""}
+        <div class="card"><h3>⭐ Reseñas</h3><div id="resenas">${s.resenas.map(r => `<div style="margin-bottom:10px"><b>${esc(r.autor)}</b> <span class="stars">${stars(r.estrellas)}</span><div>${esc(r.texto)}</div></div>`).join("") || `<p class="muted">Aún no hay reseñas.</p>`}</div>
+          ${s.googleBusinessUrl ? `<a class="btn sec full" href="${esc(s.googleBusinessUrl)}" target="_blank" rel="noopener">Escribir una reseña en Google</a>` : ""}</div>`;
+      conLeaflet(() => { const m = L.map("mm").setView([s.lat, s.lng], 15); mapas.push(m);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(m); L.marker([s.lat, s.lng]).addTo(m); });
+      resenasGoogle(s);
+    },
+
+    mayoristas() {
+      const may = D().mayoristas; const acceso = sessionStorage.getItem("flori-mayor") === may.codigoAcceso;
+      vista.innerHTML = `<h2>🏗️ Canal Mayorista</h2>
+        <p class="muted">Exclusivo para ferreterías, distribuidores y contratistas. Tus pedidos van a un equipo y un WhatsApp distintos al de clientes al detal.</p>
+        ${acceso ? "" : `<div class="card"><h3>¿Ya eres cliente mayorista?</h3><label for="cod">Código de acceso</label><div class="row"><input id="cod" style="flex:1" placeholder="Código que te dio Floripaint"><button class="btn" id="entrar">Entrar</button></div>
+          <p class="muted">¿No tienes código? Llena la solicitud de abajo y te contactamos.</p></div>`}
+        <form class="card" id="fm">
+          <h3>${acceso ? "Nuevo pedido al mayor" : "Solicitud / pedido mayorista"}</h3>
+          <label>Tipo de cliente</label><select name="tipo" required><option>Ferretería</option><option>Contratista</option><option>Distribuidor</option><option>Constructora</option></select>
+          <label>Empresa o nombre</label><input name="empresa" required>
+          <div class="two"><div><label>RIF / Documento</label><input name="rif" required></div><div><label>Ciudad</label><input name="ciudad" required></div></div>
+          <div class="two"><div><label>Persona de contacto</label><input name="contacto" required></div><div><label>Teléfono</label><input name="telefono" type="tel" required></div></div>
+          <h3 style="margin-top:16px">Lista de productos ${acceso ? "(precios al mayor)" : ""}</h3>
+          <table class="h">${D().productos.map(p => `<tr><td>${esc(p.nombre)}${acceso ? `<br><small class="muted">Gal ${money(p.precioMayorGalon)} · Cuñ ${money(p.precioMayorCunete)}</small>` : ""}</td>
+            <td style="width:150px"><div class="two"><input type="number" min="0" placeholder="Cuñ" data-p="${esc(p.id)}" data-t="c" aria-label="Cuñetes"><input type="number" min="0" placeholder="Gal" data-p="${esc(p.id)}" data-t="g" aria-label="Galones"></div></td></tr>`).join("")}</table>
+          ${acceso ? `<div class="resultado" style="margin-top:10px" id="tot"></div>` : ""}
+          <label>Notas (colores, fechas de entrega…)</label><textarea name="notas"></textarea>
+          <button class="btn full" style="margin-top:12px">Enviar pedido al equipo mayorista</button>
+          <p class="muted">${esc(may.nota)} Pedido mínimo: ${money(may.pedidoMinimoUSD)}.</p>
+        </form>`;
+      if (!acceso) $("#entrar").onclick = () => { if ($("#cod").value.trim() === may.codigoAcceso) { sessionStorage.setItem("flori-mayor", may.codigoAcceso); Vistas.mayoristas(); } else toast("Código incorrecto"); };
+      const items = () => D().productos.map(p => ({ p, c: +($(`[data-p="${p.id}"][data-t=c]`).value || 0), g: +($(`[data-p="${p.id}"][data-t=g]`).value || 0) })).filter(x => x.c || x.g);
+      const total = () => items().reduce((s, x) => s + x.c * x.p.precioMayorCunete + x.g * x.p.precioMayorGalon, 0);
+      if (acceso) { const t = () => $("#tot").innerHTML = `Total estimado al mayor: <b>${money(total())}</b>`; $$("[data-p]").forEach(i => i.oninput = t); t(); }
+      $("#fm").onsubmit = async (e) => {
+        e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const it = items();
+        if (!it.length) return toast("Agrega al menos un producto");
+        const ped = { id: Store.uid(), at: Date.now(), ...f, items: it.map(x => ({ id: x.p.id, nombre: x.p.nombre, cunetes: x.c, galones: x.g })), total: acceso ? total() : null, estado: "nuevo", mayorista: acceso };
+        try { await Datos.enviarPedido(ped); } catch (err) { return toast("No se pudo registrar el pedido: " + err.message); }
+        Store.track("pedido_mayorista", { value: ped.total || 0, currency: "USD" });
+        const txt = `PEDIDO MAYORISTA\n${f.tipo}: ${f.empresa} (RIF ${f.rif})\n${f.ciudad} · ${f.contacto} · ${f.telefono}\n\n` +
+          it.map(x => `• ${x.p.nombre}: ${x.c} cuñ + ${x.g} gal`).join("\n") + (acceso ? `\n\nTotal estimado: ${money(total())}` : "") + (f.notas ? `\n\nNotas: ${f.notas}` : "");
+        vista.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:3rem">✅</div><h2>¡Pedido registrado!</h2>
+          <p>Envíalo ahora al equipo mayorista para confirmarlo:</p>
+          <a class="btn wa full" target="_blank" rel="noopener" href="${waLink(D().empresa.whatsappMayoristas, txt)}">Enviar por WhatsApp Mayoristas</a>
+          <a class="btn sec full" style="margin-top:8px" href="mailto:${esc(D().empresa.emailMayoristas)}?subject=${encodeURIComponent("Pedido mayorista " + f.empresa)}&body=${encodeURIComponent(txt)}">Enviar por correo</a></div>`;
+      };
+    },
+
+    async perfil() {
+      const u = await Datos.me().catch(() => null);
+      const cloud = Datos.cloud;
+      if (!u) {
+        const locales = await Datos.localUsers();
+        vista.innerHTML = `<h2>👤 Mi perfil</h2>
+          <div class="card"><p>Crea tu perfil para subir de nivel con tus compras, guardar colores y chatear con vendedores.</p>
+          <div class="list">${D().niveles.map(n => `<div><span style="font-size:1.6rem">${n.icono}</span><span style="flex:1"><b>${esc(n.nombre)}</b> <small class="muted">desde ${money(n.minimo)}</small><br><small>${esc(n.beneficio)}</small></span></div>`).join("")}</div></div>
+          ${cloud ? `<form class="card" id="ini"><h3>Ya tengo cuenta</h3>
+            <label>Correo</label><input name="email" type="email" required autocomplete="email">
+            <label>Contraseña</label><input name="password" type="password" required autocomplete="current-password">
+            <button class="btn full" style="margin-top:12px">Entrar</button></form>` : ""}
+          <form class="card" id="reg"><h3>Crear perfil</h3>
+            <label>Nombre y apellido</label><input name="nombre" required>
+            <label>Teléfono</label><input name="telefono" type="tel" required>
+            <label>Correo ${cloud ? "" : "(opcional)"}</label><input name="email" type="email" ${cloud ? "required" : ""} autocomplete="email">
+            ${cloud ? `<label>Contraseña (mínimo 6 caracteres)</label><input name="password" type="password" minlength="6" required autocomplete="new-password">` : ""}
+            <button class="btn full" style="margin-top:12px">Crear mi perfil</button></form>
+          ${locales.length ? `<div class="card"><h3>Entrar con un perfil de este teléfono</h3><div class="list">${locales.map(x => `<a href="#" data-login="${esc(x.id)}"><span class="avatar">${esc(x.nombre[0])}</span><span>${esc(x.nombre)}${userBadge(x)}</span></a>`).join("")}</div></div>` : ""}`;
+        $("#reg").onsubmit = async (e) => {
+          e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+          try { const r = await Datos.signUp(f); Store.track("registro");
+            if (r.confirmar) { vista.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:3rem">📧</div><h2>Revisa tu correo</h2><p>Te enviamos un enlace para confirmar tu cuenta. Después vuelve y entra con tu correo y contraseña.</p></div>`; return; }
+            Vistas.perfil();
+          } catch (err) { toast(err.message || "No se pudo crear el perfil"); }
+        };
+        const ini = $("#ini"); if (ini) ini.onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+          try { await Datos.signIn(f.email, f.password); Vistas.perfil(); } catch (err) { toast(err.message); } };
+        $$("[data-login]").forEach(a => a.onclick = async (e) => { e.preventDefault(); await Datos.useLocal(a.dataset.login); Vistas.perfil(); });
+        return;
+      }
+      const esOficial = u.rol === "oficial" || u.rol === "admin";
+      const nv = Store.nivelDe(u); const prog = nv.siguiente ? Math.min(100, (nv.total - nv.actual.minimo) / (nv.siguiente.minimo - nv.actual.minimo) * 100) : 100;
+      const v = u.vendedor;
+      vista.innerHTML = `<div class="card row"><span class="avatar">${esc(u.nombre[0])}</span><div style="flex:1"><b>${esc(u.nombre)}</b>${userBadge(u)}<div class="muted">${esc(u.telefono || u.email || "")}</div></div><button class="btn sec sm" id="salir">Salir</button></div>
+        ${esOficial ? `<div class="card">Estás usando una cuenta del <b>equipo ${esc(D().empresa.nombre)}</b>. Responde a tus clientes en 💬 Mensajes y administra todo en ⚙️.</div>` : `
+        <div class="card"><div class="nivel"><span class="ic">${nv.actual.icono}</span><div style="flex:1"><div class="muted">Tu nivel</div><h2 style="margin:0">${esc(nv.actual.nombre)}</h2></div><div style="text-align:right"><div class="muted">Compras</div><b>${money(nv.total)}</b></div></div>
+          <div class="bar"><i style="width:${prog}%"></i></div>
+          <div class="muted">${nv.siguiente ? `Te faltan ${money(nv.siguiente.minimo - nv.total)} para ${nv.siguiente.icono} ${esc(nv.siguiente.nombre)}` : "¡Alcanzaste el nivel máximo!"}</div>
+          <p><b>Tu beneficio:</b> ${esc(nv.actual.beneficio)}</p></div>
+        <div class="card"><h3>🧾 Mis compras</h3>
+          <div class="list">${(u.compras || []).map(c => `<div><span style="flex:1">${new Date(c.at).toLocaleDateString("es")} · Factura ${esc(c.factura)}</span><b>${money(c.monto)}</b> <span class="pill ${c.ok ? "ok" : "pocas"}">${c.ok ? "Validada" : "En revisión"}</span></div>`).join("") || `<p class="muted">Aún no registras compras.</p>`}</div>
+          <form id="fc" class="two" style="margin-top:10px"><input name="factura" placeholder="N.º de factura" required><input name="monto" type="number" step="0.01" min="0.01" placeholder="Monto $" required><button class="btn sec" style="grid-column:span 2">Registrar compra para subir de nivel</button></form>
+          <p class="muted">Floripaint valida cada factura antes de sumarla a tu nivel.</p></div>`}
+        ${esOficial ? "" : `<div class="card"><h3>🪪 Vender productos Floripaint</h3>
+          ${!v ? `<p>¿Revendes nuestros productos? Obtén un perfil de <b>vendedor verificado</b> <span class="badge-v">✓</span> para que los clientes confíen en ti.</p><button class="btn full" id="servend">Solicitar verificación</button>`
+          : v.estado === "verificado" ? `<p>✅ Eres <b>vendedor verificado</b>. Apareces en el directorio de vendedores.</p>`
+          : v.estado === "rechazado" ? `<p>❌ Tu solicitud fue rechazada: ${esc(v.motivo || "documentos ilegibles")}.</p><button class="btn full" id="servend">Enviar de nuevo</button>`
+          : `<p>⏳ Tu solicitud está <b>en revisión</b>. Te avisaremos al ser aprobada.</p>`}</div>`}`;
+      $("#salir").onclick = async () => { await Datos.signOut(); Vistas.perfil(); };
+      const fc = $("#fc"); if (fc) fc.onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+        try { await Datos.addCompra(f.factura, f.monto); toast("Compra enviada a revisión"); Vistas.perfil(); } catch (err) { toast(err.message); } };
+      const sv = $("#servend"); if (sv) sv.onclick = () => formVendedor();
+    },
+
+    async vendedores() {
+      const vs = await Datos.vendedoresVerificados();
+      vista.innerHTML = `<h2>🪪 Vendedores verificados</h2>
+        <p class="muted">Estos vendedores presentaron su documento de identidad y fueron aprobados por Floripaint. Fíjate en la insignia <span class="badge-v">✓</span>.</p>
+        <div class="card list">${vs.map(u => `<a href="#" data-chat="${esc(u.id)}" data-n="${esc(u.vendedor.negocio || u.nombre)}"><span class="avatar">${esc(u.nombre[0])}</span><span style="flex:1"><b>${esc(u.vendedor.negocio || u.nombre)}</b>${userBadge(u)}<br><small class="muted">${esc(u.nombre)} · ${esc(u.vendedor.ciudad || "")}</small></span><span>💬</span></a>`).join("") || `<p class="muted">Todavía no hay vendedores verificados.</p>`}</div>
+        <a class="btn full" href="#perfil">Quiero ser vendedor verificado</a>`;
+      $$("[data-chat]").forEach(a => a.onclick = (e) => { e.preventDefault(); abrirChatCon(a.dataset.chat, a.dataset.n); });
+    },
+
+    async mensajes() {
+      const u = await Datos.me().catch(() => null);
+      if (!u) { vista.innerHTML = `<h2>✉️ Mensajes</h2><div class="card"><p>Crea tu perfil o entra a tu cuenta para chatear con Floripaint y con vendedores verificados.</p><a class="btn full" href="#perfil">Ir a mi perfil</a></div>`; return; }
+      const [convs, vends] = await Promise.all([Datos.conversaciones(), Datos.vendedoresVerificados()]);
+      const contactos = [{ id: Datos.OFICIAL, nombre: D().empresa.nombre, rol: "oficial" }, ...vends.filter(x => x.id !== u.id)];
+      const esEquipo = u.rol === "admin" || u.rol === "oficial";
+      vista.innerHTML = `<h2>✉️ Mensajes</h2>
+        <div class="card list">${convs.map(c => `<a href="#chat/${esc(c.id)}"><span class="avatar">${esc(c.nombre[0])}</span><span style="flex:1"><b>${esc(c.nombre)}</b>${c.oficial ? ` <span class="badge-of">OFICIAL</span>` : ""}<br><small class="muted">${c.ultimo ? esc(c.ultimo.slice(0, 60)) : "Sin mensajes"}</small></span></a>`).join("") || `<p class="muted">No tienes conversaciones.</p>`}</div>
+        ${esEquipo ? "" : `<h3>Nuevo mensaje</h3><div class="card list">${contactos.map(x => `<a href="#" data-chat="${esc(x.id)}" data-n="${esc(x.vendedor?.negocio || x.nombre)}"><span class="avatar">${esc(x.nombre[0])}</span><span>${esc(x.vendedor?.negocio || x.nombre)}${userBadge(x)}</span></a>`).join("")}</div>`}`;
+      $$("[data-chat]").forEach(a => a.onclick = (e) => { e.preventDefault(); abrirChatCon(a.dataset.chat, a.dataset.n); });
+    },
+
+    async chat(params, id) {
+      const u = await Datos.me().catch(() => null); const c = u && await Datos.mensajes(id);
+      if (!u || !c) return Vistas.mensajes();
+      vista.innerHTML = `<a href="#mensajes" class="muted">‹ Mensajes</a>
+        <div class="card row"><span class="avatar">${esc(c.nombre[0])}</span><b>${esc(c.nombre)}</b>${c.oficial ? ` <span class="badge-of">OFICIAL</span>` : ""}</div>
+        <div class="chat card" id="chat"></div>
+        <form class="sendbar" id="sf"><input id="txt" placeholder="Escribe un mensaje…" autocomplete="off" maxlength="4000"><button class="btn">➤</button></form>
+        <p class="muted">Nunca compartas claves ni pagues a perfiles sin la insignia ✓ u OFICIAL.</p>`;
+      const pintar = async (datos) => { const cc = datos || await Datos.mensajes(id); const box = $("#chat"); if (!box || !cc) return;
+        box.innerHTML = cc.mensajes.map(m => `<div class="msg ${m.mine ? "yo" : ""}">${esc(m.text)}<small>${new Date(m.at).toLocaleString("es", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" })}</small></div>`).join("") || `<p class="muted">Escribe el primer mensaje.</p>`;
+        box.scrollTop = 1e9; };
+      pintar(c);
+      $("#sf").onsubmit = async (e) => { e.preventDefault(); const t = $("#txt").value.trim(); if (!t) return; $("#txt").value = "";
+        try { await Datos.enviar(id, t); pintar(); } catch (err) { toast(err.message); } };
+      if (Vistas._stop) Vistas._stop();
+      Vistas._stop = Datos.escuchar(id, () => { if (location.hash === "#chat/" + id) pintar(); });
+    },
+
+    admin(params) { Admin.render(params); }
+  };
+
+  /* ---------------- Ayudantes de vistas ---------------- */
+  function tarjetaSede(s, km) {
+    return `<a class="card" href="#sede/${esc(s.id)}" style="display:block;text-decoration:none;color:inherit">
+      <div class="row"><b style="flex:1">${esc(s.nombre)}</b>${km != null ? `<span class="pill">${fmt(km)} km</span>` : ""}</div>
+      <div class="muted">${esc(s.direccion)}, ${esc(s.ciudad)}</div>
+      <div><span class="stars">${stars(s.rating || 0)}</span> <small>${s.rating || ""}</small> · <small>${esc(s.horario[0] ? s.horario[0].dia + " " + s.horario[0].horas : "")}</small></div></a>`;
+  }
+  function conLeaflet(fn) { if (window.L) return setTimeout(fn, 0); let n = 0; const t = setInterval(() => { if (window.L || ++n > 50) { clearInterval(t); window.L ? fn() : toast("No se pudo cargar el mapa"); } }, 100); }
+
+  async function cargarInventario(p) {
+    const url = D().empresa.inventarioApiUrl; if (!url) return null;
+    try { const r = await fetch(url + (url.includes("?") ? "&" : "?") + "producto=" + encodeURIComponent(p.id)); if (r.ok) return await r.json(); } catch (e) {}
+    return null;
+  }
+  async function resenasGoogle(s) {
+    const key = D().empresa.googleMapsApiKey; if (!key || !s.googlePlaceId) return;
+    try {
+      const r = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(s.googlePlaceId)}?languageCode=es`, { headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": "rating,userRatingCount,reviews" } });
+      const j = await r.json(); if (!j.reviews || !$("#resenas")) return;
+      $("#resenas").innerHTML = `<p class="muted">Desde Google · ${j.rating} ★ (${j.userRatingCount} reseñas)</p>` + j.reviews.map(rv => `<div style="margin-bottom:10px"><b>${esc(rv.authorAttribution?.displayName)}</b> <span class="stars">${stars(rv.rating)}</span><div>${esc(rv.text?.text || "")}</div></div>`).join("");
+    } catch (e) {}
+  }
+
+  async function abrirChatCon(id, nombre) {
+    const u = await Datos.me().catch(() => null); if (!u) { toast("Primero crea tu perfil o entra a tu cuenta"); location.hash = "#perfil"; return; }
+    if (!id || id === u.id) return;
+    try { location.hash = "#chat/" + await Datos.abrirConversacion(id, nombre); } catch (err) { toast(err.message); }
+  }
+
+  function formVendedor() {
+    vista.innerHTML = `<a href="#perfil" class="muted">‹ Perfil</a><h2>🪪 Verificación de vendedor</h2>
+      <div class="card"><b>Requisitos</b><ul class="muted"><li>Documento de identidad vigente (frente y reverso)</li><li>Selfie sosteniendo tu documento</li><li>RIF o registro del negocio (si aplica)</li><li>Teléfono y ciudad donde vendes</li></ul></div>
+      <form class="card" id="fv">
+        <label>Nombre del negocio</label><input name="negocio" required>
+        <div class="two"><div><label>N.º de cédula / documento</label><input name="cedula" required></div><div><label>RIF (opcional)</label><input name="rif"></div></div>
+        <label>Ciudad</label><input name="ciudad" required>
+        <label>Foto del documento (frente)</label><input type="file" accept="image/*" name="docFrente" required>
+        <label>Foto del documento (reverso)</label><input type="file" accept="image/*" name="docReverso" required>
+        <label>Selfie con tu documento</label><input type="file" accept="image/*" capture="user" name="selfie" required>
+        <label class="row" style="font-weight:400"><input type="checkbox" required style="width:auto"> Declaro que los datos son verdaderos y acepto las condiciones de venta de Floripaint.</label>
+        <button class="btn full" style="margin-top:12px">Enviar a revisión</button></form>`;
+    $("#fv").onsubmit = async (e) => {
+      e.preventDefault(); const fd = new FormData(e.target); const v = {}, fotos = {};
+      const btn = e.target.querySelector("button"); btn.disabled = true; btn.textContent = "Enviando…";
+      for (const k of ["negocio", "cedula", "rif", "ciudad"]) v[k] = fd.get(k);
+      for (const k of ["docFrente", "docReverso", "selfie"]) fotos[k] = await fileToDataURL(fd.get(k), Datos.cloud ? 1400 : 600);
+      try { await Datos.solicitarVendedor(v, fotos); } catch (err) { btn.disabled = false; btn.textContent = "Enviar a revisión"; return toast(Datos.cloud ? err.message : "Las fotos son muy pesadas, intenta con otras"); }
+      toast("Solicitud enviada"); Vistas.perfil();
+    };
+  }
+
+  /* =================================================================== */
+  /* Asistente flotante                                                  */
+  const Bot = {
+    open(pregunta) {
+      $("#asistente").classList.remove("hidden");
+      if (!$("#botchat").children.length) this.say("¡Hola! Soy Flori 🎨. Puedo ayudarte a calcular pintura, probar colores, encontrar una sede o hacer pedidos al mayor. ¿Qué necesitas?");
+      $("#botchips").innerHTML = ["¿Cuánta pintura necesito?", "Probar un color", "Sede más cercana", "Hablar con un asesor"].map(c => `<button class="chip">${c}</button>`).join("");
+      $$("#botchips .chip").forEach(b => b.onclick = () => this.ask(b.textContent));
+      if (pregunta) this.ask(pregunta); else $("#botinput").focus();
+    },
+    close() { $("#asistente").classList.add("hidden"); },
+    say(t, extra) { const d = document.createElement("div"); d.className = "msg"; d.textContent = t; if (extra) d.appendChild(extra); $("#botchat").appendChild(d); $("#botchat").scrollTop = 1e9; },
+    ask(t) {
+      const me = document.createElement("div"); me.className = "msg yo"; me.textContent = t; $("#botchat").appendChild(me);
+      const r = Asistente.responder(t); const box = document.createElement("div"); box.className = "chips";
+      if (r.ir) { const go = document.createElement("button"); go.className = "chip"; go.textContent = r.ir === "whatsapp" ? "💬 Abrir WhatsApp" : "👉 Ir ahora";
+        go.onclick = () => { if (r.ir === "whatsapp") { Store.track("whatsapp", { origen: "asistente" }); window.open(waLink(D().empresa.whatsapp, t), "_blank"); } else { location.hash = "#" + r.ir.replace(":", "/"); this.close(); } }; box.appendChild(go); }
+      if (!r.desconocida) {
+        const si = document.createElement("button"); si.className = "chip"; si.textContent = "👍"; si.onclick = () => { Asistente.aprender(r.kbIndex, t); si.disabled = no.disabled = true; toast("¡Gracias! Aprendí algo nuevo"); };
+        const no = document.createElement("button"); no.className = "chip"; no.textContent = "👎"; no.onclick = () => { Store.addPendiente(t); si.disabled = no.disabled = true; toast("Anotado para mejorar"); };
+        box.append(si, no);
+      }
+      setTimeout(() => this.say(r.texto, box), 250);
+    }
+  };
+  $("#fabbot").onclick = () => Bot.open();
+  $("#cerrarbot").onclick = () => Bot.close();
+  $("#botform").onsubmit = (e) => { e.preventDefault(); const t = $("#botinput").value.trim(); if (t) { Bot.ask(t); $("#botinput").value = ""; } };
+  document.addEventListener("click", (e) => { const a = e.target.closest("[data-wa], #fabwa"); if (a) Store.track("whatsapp", { origen: location.hash || "#inicio" }); });
+
+  /* =================================================================== */
+  /* Router                                                              */
+  function router() {
+    if (window.Flori && window.Flori.Bot) window.Flori.Bot.close();
+    mapas.forEach(m => m.remove()); mapas = [];
+    const raw = location.hash.slice(1) || "inicio";
+    const [ruta, qs] = raw.split("?"); const [name, id] = ruta.split("/");
+    const params = Object.fromEntries(new URLSearchParams(qs || ""));
+    (Vistas[name] || Vistas.inicio)(params, id && decodeURIComponent(id));
+    $$("#nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + name));
+    if (!name.startsWith("chat") && Vistas._stop) { Vistas._stop(); Vistas._stop = null; }
+    Datos.hayNoLeidos().then(v => $("#dotmsg").classList.toggle("hidden", !v)).catch(() => {});
+    window.scrollTo(0, 0);
+  }
+
+  window.Flori = { Bot, Vistas, D, $, $$, esc, toast, money, fmt, waLink, fileToDataURL, aplicarConfig, router, conLeaflet, get mapas() { return mapas; } };
+  Store.captureUTM(); aplicarConfig();
+  const arrancar = async () => { await Datos.init(); aplicarConfig(); window.addEventListener("hashchange", router); router(); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", arrancar); else setTimeout(arrancar, 0);
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+})();

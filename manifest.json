@@ -1,0 +1,11 @@
+{
+  "name": "Floriapp · Pinturas Floripaint",
+  "short_name": "Floriapp",
+  "description": "Simulador de colores, calculadora de pintura, sedes y pedidos Floripaint.",
+  "start_url": "./index.html#inicio",
+  "display": "standalone",
+  "background_color": "#f6f4f0",
+  "theme_color": "#E4572E",
+  "lang": "es",
+  "icons": [{ "src": "img/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

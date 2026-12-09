@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Floriapp · Pinturas Floripaint</title>
+  <meta name="description" content="Floripaint: pinturas, simulador de colores, calculadora de galones y cuñetes, sucursales y pedidos al mayor.">
+  <meta name="theme-color" content="#E4572E">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="img/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/icono.svg">
+  <!-- Mapa (Leaflet + OpenStreetMap, gratis y de código abierto) -->
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <script src="vendor/leaflet/leaflet.js" defer></script>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <a href="#inicio" class="logo" aria-label="Inicio">F</a>
+      <div class="marca" id="marca">Floripaint</div>
+      <div class="sp"></div>
+      <a class="iconbtn" href="#mensajes" aria-label="Mensajes">💬<i class="dot hidden" id="dotmsg"></i></a>
+      <a class="iconbtn" href="#admin" aria-label="Panel de administración">⚙️</a>
+    </header>
+    <main id="vista" tabindex="-1"></main>
+  </div>
+
+  <a class="fab wa" id="fabwa" href="#" target="_blank" rel="noopener" aria-label="WhatsApp Business">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.4-.3z"/></svg>
+  </a>
+  <button class="fab bot" id="fabbot" aria-label="Asistente virtual">🤖</button>
+
+  <section class="sheet hidden" id="asistente" aria-label="Asistente virtual">
+    <header><span class="avatar" style="width:36px;height:36px">🤖</span><b>Flori, tu asistente</b><button class="iconbtn" id="cerrarbot" aria-label="Cerrar">✕</button></header>
+    <div class="chat" id="botchat"></div>
+    <div class="chips" id="botchips"></div>
+    <form class="sendbar" id="botform"><input id="botinput" placeholder="Escribe tu pregunta…" autocomplete="off"><button class="btn">➤</button></form>
+  </section>
+
+  <nav class="bottom" id="nav">
+    <a href="#inicio"><span>🏠</span>Inicio</a>
+    <a href="#simulador"><span>🎨</span>Simular</a>
+    <a href="#calculadora"><span>🧮</span>Calcular</a>
+    <a href="#sedes"><span>📍</span>Sedes</a>
+    <a href="#perfil"><span>👤</span>Perfil</a>
+  </nav>
+
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="vendor/supabase/supabase.js"></script>
+  <script src="js/datos.js"></script>
+  <script src="js/simulador.js"></script>
+  <script src="js/asistente.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
