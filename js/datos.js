@@ -118,7 +118,7 @@
     async localUsers() { return []; },
     async signUp(f) {
       if (Store.isReservedName(f.nombre)) throw new Error(`“${Store.data.empresa.nombre}” es el perfil oficial y no puede usarse.`);
-      const { data, error } = await this.sb.auth.signUp({ email: f.email, password: f.password, options: { data: { nombre: f.nombre, telefono: f.telefono } } });
+      const { data, error } = await this.sb.auth.signUp({ email: f.email, password: f.password, options: { emailRedirectTo: location.origin + location.pathname + "#perfil", data: { nombre: f.nombre, telefono: f.telefono } } });
       if (error) throw error; this._me = undefined;
       return { ok: true, confirmar: !data.session };
     },
