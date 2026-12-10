@@ -115,7 +115,15 @@ table.h { width: 100%; border-collapse: collapse; } table.h td { padding: 5px 0;
 .fab { position: fixed; right: 16px; z-index: 30; width: 56px; height: 56px; border-radius: 50%; border: 0; font-size: 1.6rem; color: #fff; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.2); display: grid; place-items: center; text-decoration: none; }
 .fab.wa { bottom: 92px; background: var(--wa); }
 .fab.bot { bottom: 158px; background: #fff; overflow: hidden; padding: 0; border: 3px solid var(--primario); }
-.fab.bot img { width: 100%; height: 100%; }
+.fab.bot img { width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; user-select: none; }
+/* Botones flotantes: se pueden arrastrar a la ✕ (abajo al centro) para cerrarlos */
+.fab { touch-action: none; transition: transform .2s ease; }
+.fab.arrastrando { transition: none; z-index: 45; }
+#cerrarfab { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 40; width: 60px; height: 60px; margin-left: -30px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 1.5rem; color: #fff; background: rgba(18,48,44,.75); box-shadow: 0 6px 18px rgba(0,0,0,.25);
+  opacity: 0; transform: scale(.6); pointer-events: none; transition: opacity .15s ease, transform .15s ease, background .15s ease; }
+#cerrarfab.ver { opacity: 1; transform: scale(1); }
+#cerrarfab.encima { background: var(--secundario); transform: scale(1.2); }
 .sheet { position: fixed; inset: auto 0 0 0; z-index: 50; background: #fff; border-radius: 22px 22px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.2); padding: 14px 16px 18px; max-width: 760px; margin: 0 auto; max-height: 82vh; display: flex; flex-direction: column; }
 .sheet .chat { flex: 1; max-height: none; }
 .sheet header { display: flex; align-items: center; gap: 8px; }
@@ -157,5 +165,6 @@ h2 { color: var(--primario-osc); }
 #carga video { width: 100%; height: 100%; object-fit: cover; background: #D7D6C9; }
 @media (min-aspect-ratio: 3/4) { #carga video { object-fit: contain; background: #00BBA2; } }
 #carga.fuera { opacity: 0; pointer-events: none; }
+.sin-carga #carga { display: none; }
 #saltar { position: absolute; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom)); border: 0; border-radius: 999px; padding: 8px 14px; background: rgba(255,255,255,.25); color: #fff; font: 600 .85rem system-ui, sans-serif; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { #carga { display: none; } }
