@@ -151,3 +151,11 @@ pre { padding: 10px; white-space: pre-wrap; }
 h2 { color: var(--primario-osc); }
 #cartas { flex-wrap: wrap; overflow: visible; }
 #cartas button { font-weight: 600; }
+
+/* Animación de carga */
+#carga { position: fixed; inset: 0; z-index: 100; background: #00BBA2; display: grid; place-items: center; transition: opacity .5s ease; }
+#carga video { width: 100%; height: 100%; object-fit: cover; background: #D7D6C9; }
+@media (min-aspect-ratio: 3/4) { #carga video { object-fit: contain; background: #00BBA2; } }
+#carga.fuera { opacity: 0; pointer-events: none; }
+#saltar { position: absolute; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom)); border: 0; border-radius: 999px; padding: 8px 14px; background: rgba(255,255,255,.25); color: #fff; font: 600 .85rem system-ui, sans-serif; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { #carga { display: none; } }
