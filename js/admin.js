@@ -169,6 +169,8 @@
       return `<div class="card"><h3>Exportar / importar contenido</h3>
         <p class="muted">Exporta para guardar una copia o para pegarla en <code>js/data.js</code> y publicar los cambios para todos.</p>
         ${Datos.cloud ? `<button class="btn full" id="pub" style="margin-bottom:8px">☁️ Publicar todo el contenido ahora</button>` : ""}
+        <button class="btn rojo full" id="respaldo" style="margin-bottom:8px">🛟 Descargar copia completa (respaldo)</button>
+        <p class="muted">Incluye contenido, clientes, compras, mensajes, pedidos, vendedores y medición${Datos.cloud ? " de todos los usuarios" : " de este dispositivo"}. Guárdalo en Google Drive o un pendrive. Las fotos de cédulas quedan en Supabase por seguridad: el respaldo solo guarda su ubicación.</p>
         <button class="btn full" id="exp">⬇️ Descargar datos (JSON)</button>
         <label>Importar datos</label><input type="file" accept="application/json" id="imp">
         <button class="btn sec full" style="margin-top:12px" id="reset">Restaurar datos de fábrica</button></div>`;
@@ -249,6 +251,16 @@
     }
     // Datos
     on("#pub", async () => { try { await Datos.publicarAhora(); toast("✅ Contenido publicado para todos"); } catch (e) { toast("No se pudo publicar: " + e.message); } });
+    on("#respaldo", async (el) => {
+      el.disabled = true; el.textContent = "Preparando respaldo…";
+      try {
+        const r = await Datos.respaldo(); const fecha = new Date(); const f = `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, "0")}-${String(fecha.getDate()).padStart(2, "0")}`;
+        const total = Object.values(r.tablas).reduce((n, t) => n + (Array.isArray(t) ? t.length : 1), 0);
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "Floriapp", fecha: fecha.toISOString(), ...r }, null, 2)], { type: "application/json" }));
+        a.download = `floriapp-respaldo-${f}.json`; a.click(); toast(`✅ Respaldo descargado (${total} registros)`);
+      } catch (e) { toast("No se pudo crear el respaldo: " + e.message); }
+      el.disabled = false; el.textContent = "🛟 Descargar copia completa (respaldo)";
+    });
     on("#exp", () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([Store.exportData()], { type: "application/json" })); a.download = "floriapp-datos.json"; a.click(); });
     on("#imp", (el) => { const f = el.files[0]; if (!f) return; f.text().then(t => { try { Store.importData(t); F().aplicarConfig(); toast("Datos importados"); re(); } catch (e) { toast("Archivo no válido"); } }); });
     on("#reset", () => { if (confirmar("¿Borrar tus cambios y volver a los datos de fábrica?")) { Store.resetData(); F().aplicarConfig(); re(); } });

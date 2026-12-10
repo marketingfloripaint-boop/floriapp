@@ -80,6 +80,10 @@
     async eventos() { return Store.events(); },
     async pendientes() { return Store.pendientes(); },
     async quitarPendiente(q) { Store.savePendientes(Store.pendientes().filter(p => p.q !== q)); },
+    async respaldo() {
+      const keys = Object.keys(localStorage).filter(k => k.startsWith("floriapp:"));
+      return { origen: "dispositivo", tablas: Object.assign({ contenido: Store.data }, Object.fromEntries(keys.map(k => { try { return [k.slice(9), JSON.parse(localStorage.getItem(k))]; } catch (e) { return [k.slice(9), null]; } }))) };
+    },
     async guardarContenido() {},
     async publicarAhora() {},
     async subirFoto(file) { return window.Flori.fileToDataURL(file, 900); }
@@ -229,6 +233,20 @@
     },
     async pendientes() { const { data } = await this.sb.from("asistente_pendientes").select("*").order("veces", { ascending: false }); return data || []; },
     async quitarPendiente(q) { await this.sb.from("asistente_pendientes").delete().eq("q", q); },
+    async respaldo() {
+      if (!(await this.esAdmin())) throw new Error("Solo una cuenta administradora puede descargar el respaldo");
+      const tablas = {};
+      for (const t of ["contenido", "profiles", "compras", "conversations", "messages", "pedidos", "eventos", "asistente_pendientes"]) {
+        const filas = [];
+        for (let desde = 0; ; desde += 1000) {
+          const { data, error } = await this.sb.from(t).select("*").range(desde, desde + 999);
+          if (error) throw new Error(t + ": " + error.message);
+          filas.push(...data); if (data.length < 1000) break;
+        }
+        tablas[t] = filas;
+      }
+      return { origen: "supabase", tablas };
+    },
     async publicarAhora() {
       if (!(await this.esAdmin())) throw new Error("Tu cuenta todavía no es administradora");
       const { error } = await this.sb.from("contenido").upsert({ id: 1, data: Store.data, updated_at: new Date().toISOString() });
