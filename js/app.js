@@ -401,7 +401,8 @@
             <label>Correo ${cloud ? "" : "(opcional)"}</label><input name="email" type="email" ${cloud ? "required" : ""} autocomplete="email">
             ${cloud ? `<label>Contraseña (mínimo 6 caracteres)</label><input name="password" type="password" minlength="6" required autocomplete="new-password">` : ""}
             <p class="muted">Te enviaremos un código de 6 dígitos a tu correo para confirmarlo.</p>
-            <button class="btn full">Crear mi cuenta</button></form>
+            <button class="btn full">Crear mi cuenta</button>
+            <p class="muted" style="text-align:center;margin:10px 0 0"><small>Al crear tu cuenta aceptas la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</small></p></form>
           ${locales.length ? `<div class="card"><h3>Entrar con un perfil de este teléfono</h3><div class="list">${locales.map(x => `<a href="#" data-login="${esc(x.id)}"><span class="avatar">${esc((x.nombre || x.email || "?")[0])}</span><span>${esc(x.nombre || x.email || "Perfil")}${userBadge(x)}</span></a>`).join("")}</div></div>` : ""}`;
         const errAuth = Datos.tomarErrorAuth(); if (errAuth) toast(errAuth);
         $("#reg").onsubmit = async (e) => {
