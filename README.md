@@ -70,13 +70,24 @@ Sin servidor, la app funciona en **modo demo**: todo se guarda en el mismo telé
 1. Crea una cuenta y un proyecto en https://supabase.com.
 2. En el proyecto abre **SQL Editor**, pega el contenido de `supabase/schema.sql` y presiona **Run**.
 3. En **Project Settings → API** copia el *Project URL* y la *anon public key* y pégalos en `js/data.js` (`supabaseUrl` y `supabaseAnonKey`). La clave *anon* es pública por diseño; **nunca** pongas la *service_role* en la app.
-4. Publica la app, entra a **Perfil → Crear perfil** con el correo del equipo Floripaint y confirma el correo.
+4. Publica la app, entra a **Perfil → Crear cuenta** con el correo del equipo Floripaint y escribe el código que llega al correo.
 5. Conviértela en administradora en el SQL Editor:
    ```sql
    update public.profiles set rol = 'admin' where email = 'tu-correo@ejemplo.com';
    ```
 6. Entra a ⚙️ Panel con esa cuenta → 💾 Datos → **Publicar todo el contenido ahora**. Desde ese momento, lo que edites en el Panel lo ven todos los clientes.
-7. (Opcional) En *Authentication → URL Configuration* pon la dirección donde publicaste la app, para que el enlace de confirmación del correo vuelva a ella.
+7. En *Authentication → URL Configuration* pon la dirección donde publicaste la app en **Site URL** y en **Redirect URLs** (la usan Gmail y Outlook para volver a la app).
+
+### Registro con código de 6 dígitos, Gmail y Outlook
+
+La app ya no usa enlaces de confirmación: pide el código de 6 dígitos que llega al correo (se puede pegar y se comprueba solo) y después el cliente elige su **nombre de usuario**.
+
+1. **Correo propio (SMTP)**: el correo incluido en Supabase solo escribe a los miembros de tu equipo de Supabase (2 por hora). Para clientes reales configura uno en *Authentication → Emails → SMTP Settings* (Brevo, Resend, Gmail con contraseña de aplicación, etc.).
+2. **Plantilla "Confirm signup"** (*Authentication → Emails → Templates*): asunto `Tu código de Floriapp: {{ .Token }}` y en el cuerpo muestra `{{ .Token }}` en lugar de `{{ .ConfirmationURL }}`.
+3. **Largo del código**: en *Authentication → Sign In / Providers → Email* deja **Email OTP Length = 6**.
+4. **Gmail**: crea un cliente OAuth (tipo *Aplicación web*) en Google Cloud Console con la URI de redirección `https://TU-PROYECTO.supabase.co/auth/v1/callback` y pega el Client ID y Secret en *Providers → Google*.
+5. **Outlook**: en portal.azure.com → *App registrations* registra una app para "cuentas de cualquier organización y cuentas personales de Microsoft", con la misma URI de redirección; crea un *client secret* y pégalos en *Providers → Azure* (Azure Tenant URL vacío).
+6. Ejecuta `supabase/actualizacion-registro.sql` en el SQL Editor (agrega el nombre de usuario único).
 
 **Seguridad incluida** (reglas de la base de datos, no solo de la app):
 - Cada cliente solo ve sus propias compras y conversaciones.

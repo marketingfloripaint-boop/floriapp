@@ -389,33 +389,43 @@
         vista.innerHTML = `<h2>👤 Mi perfil</h2>
           <div class="card"><p>Crea tu perfil para subir de nivel con tus compras, guardar colores y chatear con vendedores.</p>
           <div class="list">${D().niveles.map(n => `<div><span style="font-size:1.6rem">${n.icono}</span><span style="flex:1"><b>${esc(n.nombre)}</b> <small class="muted">desde ${money(n.minimo)}</small><br><small>${esc(n.beneficio)}</small></span></div>`).join("")}</div></div>
-          ${cloud ? `<form class="card" id="ini"><h3>Ya tengo cuenta</h3>
+          ${cloud ? `<div class="card"><h3>Entra o crea tu cuenta</h3>
+            <button class="btn oauth full" data-oauth="google">${ICONO_GOOGLE} Continuar con Gmail</button>
+            <button class="btn oauth full" data-oauth="azure">${ICONO_MS} Continuar con Outlook</button>
+            <p class="muted" style="text-align:center;margin:10px 0 0">o con tu correo y contraseña</p></div>
+          <form class="card" id="ini"><h3>Ya tengo cuenta</h3>
             <label>Correo</label><input name="email" type="email" required autocomplete="email">
             <label>Contraseña</label><input name="password" type="password" required autocomplete="current-password">
             <button class="btn full" style="margin-top:12px">Entrar</button></form>` : ""}
-          <form class="card" id="reg"><h3>Crear perfil</h3>
-            <label>Nombre y apellido</label><input name="nombre" required>
-            <label>Teléfono</label><input name="telefono" type="tel" required>
+          <form class="card" id="reg"><h3>Crear cuenta</h3>
             <label>Correo ${cloud ? "" : "(opcional)"}</label><input name="email" type="email" ${cloud ? "required" : ""} autocomplete="email">
             ${cloud ? `<label>Contraseña (mínimo 6 caracteres)</label><input name="password" type="password" minlength="6" required autocomplete="new-password">` : ""}
-            <button class="btn full" style="margin-top:12px">Crear mi perfil</button></form>
-          ${locales.length ? `<div class="card"><h3>Entrar con un perfil de este teléfono</h3><div class="list">${locales.map(x => `<a href="#" data-login="${esc(x.id)}"><span class="avatar">${esc(x.nombre[0])}</span><span>${esc(x.nombre)}${userBadge(x)}</span></a>`).join("")}</div></div>` : ""}`;
+            <p class="muted">Te enviaremos un código de 6 dígitos a tu correo para confirmarlo.</p>
+            <button class="btn full">Crear mi cuenta</button></form>
+          ${locales.length ? `<div class="card"><h3>Entrar con un perfil de este teléfono</h3><div class="list">${locales.map(x => `<a href="#" data-login="${esc(x.id)}"><span class="avatar">${esc((x.nombre || x.email || "?")[0])}</span><span>${esc(x.nombre || x.email || "Perfil")}${userBadge(x)}</span></a>`).join("")}</div></div>` : ""}`;
+        const errAuth = Datos.tomarErrorAuth(); if (errAuth) toast(errAuth);
         $("#reg").onsubmit = async (e) => {
-          e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-          try { const r = await Datos.signUp(f); Store.track("registro");
-            if (r.confirmar) { vista.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:3rem">📧</div><h2>Revisa tu correo</h2><p>Te enviamos un enlace para confirmar tu cuenta. Después vuelve y entra con tu correo y contraseña.</p></div>`; return; }
+          e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const btn = e.submitter; if (btn) btn.disabled = true;
+          try { const r = await Datos.signUp(f);
+            if (r.confirmar) return pantallaCodigo(r.email, r.demo);
             Vistas.perfil();
-          } catch (err) { toast(err.message || "No se pudo crear el perfil"); }
+          } catch (err) { toast(err.message || "No se pudo crear la cuenta"); if (btn) btn.disabled = false; }
         };
         const ini = $("#ini"); if (ini) ini.onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-          try { await Datos.signIn(f.email, f.password); if (window.FLORI_MODO === "editor") location.hash = "#admin"; else Vistas.perfil(); } catch (err) { toast(err.message); } };
+          try { await Datos.signIn(f.email, f.password); if (window.FLORI_MODO === "editor") location.hash = "#admin"; else Vistas.perfil(); }
+          catch (err) {
+            if (err.sinConfirmar) { try { await Datos.reenviarCodigo(f.email); toast("Te enviamos un código nuevo"); } catch (e2) { toast(e2.message); } return pantallaCodigo(f.email); }
+            toast(err.message); } };
+        $$("[data-oauth]").forEach(b => b.onclick = async () => { b.disabled = true;
+          try { await Datos.signInOAuth(b.dataset.oauth); } catch (err) { toast(err.message); b.disabled = false; } });
         $$("[data-login]").forEach(a => a.onclick = async (e) => { e.preventDefault(); await Datos.useLocal(a.dataset.login); Vistas.perfil(); });
         return;
       }
+      if (!u.usuario && u.rol !== "oficial") return pantallaUsuario(u);
       const esOficial = u.rol === "oficial" || u.rol === "admin";
       const nv = Store.nivelDe(u); const prog = nv.siguiente ? Math.min(100, (nv.total - nv.actual.minimo) / (nv.siguiente.minimo - nv.actual.minimo) * 100) : 100;
       const v = u.vendedor;
-      vista.innerHTML = `<div class="card row"><span class="avatar">${esc(u.nombre[0])}</span><div style="flex:1"><b>${esc(u.nombre)}</b>${userBadge(u)}<div class="muted">${esc(u.telefono || u.email || "")}</div></div><button class="btn sec sm" id="salir">Salir</button></div>
+      vista.innerHTML = `<div class="card row"><span class="avatar">${esc(u.nombre[0])}</span><div style="flex:1"><b>${esc(u.nombre)}</b>${userBadge(u)}${u.usuario && u.usuario !== u.nombre ? ` <small class="muted">@${esc(u.usuario)}</small>` : ""}<div class="muted">${esc(u.telefono || u.email || "")}</div></div><button class="btn sec sm" id="salir">Salir</button></div>
         ${esOficial ? `<div class="card">Estás usando una cuenta del <b>equipo ${esc(D().empresa.nombre)}</b>. Responde a tus clientes en 💬 Mensajes y administra todo en ⚙️.</div>` : `
         <div class="card"><div class="nivel"><span class="ic">${nv.actual.icono}</span><div style="flex:1"><div class="muted">Tu nivel</div><h2 style="margin:0">${esc(nv.actual.nombre)}</h2></div><div style="text-align:right"><div class="muted">Compras</div><b>${money(nv.total)}</b></div></div>
           <div class="bar"><i style="width:${prog}%"></i></div>
@@ -505,6 +515,94 @@
     const u = await Datos.me().catch(() => null); if (!u) { toast("Primero crea tu perfil o entra a tu cuenta"); location.hash = "#perfil"; return; }
     if (!id || id === u.id) return;
     try { location.hash = "#chat/" + await Datos.abrirConversacion(id, nombre); } catch (err) { toast(err.message); }
+  }
+
+
+  /* =================================================================== */
+  /* Registro: código de 6 dígitos y nombre de usuario                   */
+  const ICONO_GOOGLE = `<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>`;
+  const ICONO_MS = `<svg width="20" height="20" viewBox="0 0 23 23" aria-hidden="true"><path fill="#F25022" d="M1 1h10v10H1z"/><path fill="#7FBA00" d="M12 1h10v10H12z"/><path fill="#00A4EF" d="M1 12h10v10H1z"/><path fill="#FFB900" d="M12 12h10v10H12z"/></svg>`;
+
+  function pantallaCodigo(email, demo) {
+    const N = 6;
+    vista.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:3rem">📧</div><h2>Revisa tu correo</h2>
+      <p>Escribe el código de ${N} dígitos que enviamos a<br><b>${esc(email || "tu correo")}</b></p>
+      <div class="otp" id="otp">${Array.from({ length: N }, (_, i) => `<input inputmode="numeric" pattern="[0-9]*" maxlength="${N}" aria-label="Dígito ${i + 1}" ${i === 0 ? 'autocomplete="one-time-code"' : 'autocomplete="off"'}>`).join("")}</div>
+      <p class="muted" id="otpmsg">Puedes pegar el código copiado y se comprobará solo.</p>
+      <button class="btn sec full" id="pegar" type="button">📋 Pegar código</button>
+      <button class="btn sec full" id="reenviar" type="button" style="margin-top:8px">Reenviar código</button>
+      <a href="#perfil" class="muted" id="otrocorreo" style="display:block;margin-top:12px">Usar otro correo</a></div>`;
+    if (demo) toast(`Modo demo (sin servidor): tu código es ${demo}`);
+    const cajas = $$("#otp input"); const msg = $("#otpmsg"); let ocupado = false;
+    const llenar = (digitos, desde = 0) => {
+      digitos.split("").slice(0, N - desde).forEach((d, i) => { cajas[desde + i].value = d; });
+      const sig = cajas.find(c => !c.value); (sig || cajas[N - 1]).focus(); comprobar();
+    };
+    const comprobar = async () => {
+      const codigo = cajas.map(c => c.value).join("");
+      if (codigo.length !== N || ocupado) return;
+      ocupado = true; msg.textContent = "Comprobando…"; cajas.forEach(c => c.disabled = true);
+      try { await Datos.verificarCodigo(email, codigo); toast("✅ Correo confirmado"); Vistas.perfil(); }
+      catch (err) {
+        ocupado = false; msg.textContent = err.message; cajas.forEach(c => { c.disabled = false; c.value = ""; });
+        $("#otp").classList.remove("mal"); void $("#otp").offsetWidth; $("#otp").classList.add("mal"); cajas[0].focus();
+      }
+    };
+    cajas.forEach((c, i) => {
+      c.addEventListener("input", () => {
+        const d = c.value.replace(/\D/g, "");
+        $("#otp").classList.remove("mal");
+        if (d.length > 1) { c.value = ""; return llenar(d, d.length >= N ? 0 : i); } // autocompletado del teclado o pegado
+        c.value = d; if (d && i < N - 1) cajas[i + 1].focus(); comprobar();
+      });
+      c.addEventListener("keydown", (e) => {
+        if (e.key === "Backspace" && !c.value && i > 0) { cajas[i - 1].value = ""; cajas[i - 1].focus(); e.preventDefault(); }
+        if (e.key === "ArrowLeft" && i > 0) cajas[i - 1].focus();
+        if (e.key === "ArrowRight" && i < N - 1) cajas[i + 1].focus();
+      });
+      c.addEventListener("paste", (e) => {
+        const d = (e.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "");
+        e.preventDefault(); if (d) llenar(d, d.length >= N ? 0 : i);
+      });
+      c.addEventListener("focus", () => c.select());
+    });
+    $("#pegar").onclick = async () => {
+      try { const d = (await navigator.clipboard.readText()).replace(/\D/g, ""); if (d.length < N) return toast("No hay un código copiado"); llenar(d.slice(0, N)); }
+      catch { toast("Mantén presionada la primera casilla y elige Pegar"); cajas[0].focus(); }
+    };
+    let espera = 0, reloj;
+    const rb = $("#reenviar");
+    const contar = () => { espera = 60; clearInterval(reloj); reloj = setInterval(() => { espera--; rb.disabled = espera > 0; rb.textContent = espera > 0 ? `Reenviar código (${espera} s)` : "Reenviar código"; if (espera <= 0) clearInterval(reloj); }, 1000); rb.disabled = true; };
+    contar();
+    rb.onclick = async () => { try { const r = await Datos.reenviarCodigo(email); if (r && r.demo) toast(`Modo demo: tu código nuevo es ${r.demo}`); else toast("Te enviamos un código nuevo"); contar(); } catch (err) { toast(err.message); } };
+    $("#otrocorreo").onclick = (e) => { e.preventDefault(); clearInterval(reloj); Vistas.perfil(); };
+    cajas[0].focus();
+  }
+
+  function pantallaUsuario(u) {
+    const sugerido = String(u.nombre || (u.email || "").split("@")[0] || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9._]/g, "").slice(0, 20);
+    vista.innerHTML = `<form class="card" id="fu"><div style="text-align:center;font-size:3rem">🎨</div><h2 style="text-align:center">Elige tu nombre de usuario</h2>
+      <p class="muted" style="text-align:center">Así te verán los vendedores y el equipo ${esc(D().empresa.nombre)} en los mensajes.</p>
+      <label>Nombre de usuario</label>
+      <div class="usr"><span>@</span><input name="usuario" required minlength="3" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(sugerido)}"></div>
+      <small id="usrmsg" class="muted">De 3 a 20 caracteres: letras, números, punto o guion bajo.</small>
+      <label>Teléfono</label><input name="telefono" type="tel" required autocomplete="tel" value="${esc(u.telefono || "")}">
+      <button class="btn full" style="margin-top:12px">Guardar y continuar</button></form>`;
+    const inp = $("#fu [name=usuario]"); const m = $("#usrmsg"); let t, libre = false;
+    const revisar = () => {
+      inp.value = inp.value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, ".").replace(/[^a-z0-9._]/g, "").slice(0, 20); const v = inp.value; libre = false; clearTimeout(t);
+      if (v.length < 3) { m.textContent = "De 3 a 20 caracteres: letras, números, punto o guion bajo."; m.className = "muted"; return; }
+      m.textContent = "Comprobando…"; m.className = "muted";
+      t = setTimeout(async () => { try { libre = await Datos.usuarioDisponible(v); if (inp.value !== v) return;
+        m.textContent = libre ? `✓ @${v} está disponible` : `✗ @${v} ya está en uso`; m.className = libre ? "ok-txt" : "mal-txt"; } catch (err) { m.textContent = err.message; } }, 350);
+    };
+    inp.addEventListener("input", revisar); if (inp.value) revisar();
+    $("#fu").onsubmit = async (e) => {
+      e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+      if (!/^[a-z0-9._]{3,20}$/.test(f.usuario)) return toast("Revisa el nombre de usuario");
+      try { await Datos.guardarUsuario(f.usuario, f.telefono); Store.track("registro"); toast(`¡Bienvenido, @${f.usuario}!`); if (window.FLORI_MODO === "editor") location.hash = "#admin"; else Vistas.perfil(); }
+      catch (err) { toast(err.message); }
+    };
   }
 
   function formVendedor() {
