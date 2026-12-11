@@ -170,3 +170,8 @@ h2 { color: var(--primario-osc); }
 .sin-carga #carga { display: none; }
 #saltar { position: absolute; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom)); border: 0; border-radius: 999px; padding: 8px 14px; background: rgba(255,255,255,.25); color: #fff; font: 600 .85rem system-ui, sans-serif; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { #carga { display: none; } }
+
+/* Página de edición (editor.html): la app como panel ancho, sin barra ni botones flotantes */
+.modo-editor .top, .modo-editor nav.bottom, .modo-editor .fab, .modo-editor #cerrarfab { display: none !important; }
+.modo-editor body { padding-bottom: 24px; background: #F6F8F8; }
+.modo-editor .app { max-width: 1100px; padding: 0 8px; }

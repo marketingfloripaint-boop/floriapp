@@ -8,15 +8,19 @@
   <meta name="theme-color" content="#00B89E">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="img/mascota-192.png" type="image/png">
-  <link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=11">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=12">
   <!-- Mapa (Leaflet + OpenStreetMap, gratis y de código abierto) -->
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <script src="vendor/leaflet/leaflet.js" defer></script>
-  <link rel="stylesheet" href="css/styles.css?v=11">
+  <link rel="stylesheet" href="css/styles.css?v=12">
   <script>
     /* La animación de carga sale solo al abrir la app. Si la página se recarga
        (por ejemplo al deslizar hacia abajo para actualizar) no se repite. */
     try { if (sessionStorage.getItem("cargaVista")) document.documentElement.classList.add("sin-carga"); else sessionStorage.setItem("cargaVista", "1"); } catch (e) {}
+    /* Dentro del editor (editor.html) la app se abre en "modo editor" (solo el panel)
+       o en "modo vista" (vista previa del teléfono), sin animación de carga ni medición. */
+    window.FLORI_MODO = (/[?&]modo=(editor|vista)\b/.exec(location.search) || [])[1] || "";
+    if (window.FLORI_MODO) document.documentElement.classList.add("sin-carga", "modo-" + window.FLORI_MODO);
   </script>
 </head>
 <body>
@@ -73,14 +77,14 @@
     <a href="#perfil"><span>👤</span>Perfil</a>
   </nav>
 
-  <script src="js/data.js?v=11"></script>
-  <script src="js/store.js?v=11"></script>
+  <script src="js/data.js?v=12"></script>
+  <script src="js/store.js?v=12"></script>
   <script src="vendor/supabase/supabase.js"></script>
-  <script src="js/datos.js?v=11"></script>
-  <script src="js/simulador.js?v=11"></script>
-  <script src="js/asistente.js?v=11"></script>
-  <script src="js/app.js?v=11"></script>
-  <script src="js/admin.js?v=11"></script>
-  <script src="js/flotantes.js?v=11"></script>
+  <script src="js/datos.js?v=12"></script>
+  <script src="js/simulador.js?v=12"></script>
+  <script src="js/asistente.js?v=12"></script>
+  <script src="js/app.js?v=12"></script>
+  <script src="js/admin.js?v=12"></script>
+  <script src="js/flotantes.js?v=12"></script>
 </body>
 </html>

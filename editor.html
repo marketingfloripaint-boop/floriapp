@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Floriapp · Editor</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#00B89E">
+  <link rel="icon" href="img/mascota-192.png" type="image/png">
+  <!--
+    PÁGINA DE EDICIÓN DE FLORIAPP
+    Izquierda: el panel de administración (lo que cambias aquí se guarda y,
+    con Supabase conectado, se publica en la app oficial para todos).
+    Derecha: vista previa en un teléfono simulado que se actualiza sola.
+  -->
+  <style>
+    @font-face { font-family: "Poppins"; font-style: italic; font-weight: 900; font-display: swap;
+      src: url("vendor/fonts/poppins-900-italic-latin.woff2") format("woff2"); }
+    :root { --primario: #00B89E; --secundario: #E7004C; --tinta: #12302C; --suave: #5f6f6c; --borde: #DCEFEB; --fondo: #EEF4F3; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--fondo); color: var(--tinta);
+      font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    body { display: flex; flex-direction: column; }
+
+    /* Barra superior */
+    .barra { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--primario); color: #fff; flex: none; }
+    .barra img { width: 36px; height: 36px; border-radius: 10px; }
+    .barra .marca { font-family: "Poppins", system-ui, sans-serif; font-weight: 900; font-style: italic; font-size: 1.2rem; letter-spacing: -.5px; }
+    .barra .sub { opacity: .85; font-size: .9rem; }
+    .barra .sp { flex: 1; }
+    .estado { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,.18); padding: 5px 12px; border-radius: 999px; font-size: .85rem; }
+    .estado i { width: 9px; height: 9px; border-radius: 50%; background: #ffd166; }
+    .estado.ok i { background: #7CFFB2; }
+    .barra a { color: #fff; font-size: .9rem; }
+
+    /* Dos columnas: panel | teléfono */
+    .zona { flex: 1; display: flex; min-height: 0; }
+    .panel { flex: 1; min-width: 0; display: flex; }
+    .panel iframe { flex: 1; border: 0; background: #F6F8F8; }
+    .previa { width: 470px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px;
+      padding: 12px 12px 8px; border-left: 1px solid var(--borde); background: #E3ECEA; min-height: 0; }
+    .controles { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+    select, button { font: inherit; font-size: .85rem; border: 1px solid var(--borde); background: #fff; color: var(--tinta);
+      border-radius: 10px; padding: 6px 10px; cursor: pointer; }
+    button:hover, select:hover { border-color: var(--primario); }
+    .ir { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+    .ir button { padding: 4px 9px; }
+    .ir button.on { background: var(--primario); border-color: var(--primario); color: #fff; }
+
+    /* Teléfono simulado */
+    .lienzo { flex: 1; width: 100%; min-height: 0; display: flex; align-items: flex-start; justify-content: center; overflow: hidden; }
+    .telefono { position: relative; background: #111; border-radius: 46px; padding: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.28), inset 0 0 0 2px #333;
+      transform-origin: top center; flex: none; }
+    .telefono .pantalla { position: relative; overflow: hidden; border-radius: 34px; background: #fff; display: flex; flex-direction: column; }
+    .telefono iframe { display: block; border: 0; width: 100%; flex: 1; min-height: 0; background: #fff; }
+    /* Barra de estado del teléfono (hora, señal, batería), del color de la app */
+    .telefono .estatus { flex: none; height: 50px; background: var(--primario); color: #fff; display: flex; align-items: center;
+      justify-content: space-between; padding: 0 30px 0 36px; font: 600 15px/1 system-ui, sans-serif; }
+    .telefono.android .estatus { height: 30px; padding: 0 16px; font-size: 12px; }
+    .telefono.boton .estatus { height: 22px; padding: 0 8px; font-size: 11px; }
+    .telefono.tableta .estatus { height: 24px; padding: 0 16px; font-size: 12px; }
+    .telefono.horizontal .estatus { display: none; }
+    .telefono .isla { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); width: 96px; height: 26px; background: #111; border-radius: 20px; z-index: 2; pointer-events: none; }
+    .telefono.android { border-radius: 30px; }
+    .telefono.android .pantalla { border-radius: 20px; }
+    .telefono.android .isla { width: 12px; height: 12px; top: 20px; }
+    .telefono.boton .pantalla { border-radius: 4px; }
+    .telefono.boton { border-radius: 40px; padding: 60px 14px; }
+    .telefono.boton .isla { top: 26px; width: 60px; height: 6px; }
+    .telefono.tableta { border-radius: 28px; padding: 18px; }
+    .telefono.tableta .pantalla { border-radius: 10px; }
+    .telefono.tableta .isla { display: none; }
+    .telefono.horizontal .isla { display: none; }
+    .medida { font-size: .8rem; color: var(--suave); }
+
+    .aviso { margin: 0; font-size: .8rem; color: var(--suave); text-align: center; max-width: 420px; }
+    .mostrar { display: none; }
+    .estado span { white-space: nowrap; }
+
+    /* Pantallas angostas (editar desde el teléfono): vista previa debajo y opcional */
+    @media (max-width: 900px) {
+      .zona { flex-direction: column; }
+      .panel { min-height: 70vh; }
+      .previa { width: auto; border-left: 0; border-top: 1px solid var(--borde); min-height: 90vh; }
+      .previa.oculta { min-height: 0; }
+      .barra { flex-wrap: wrap; }
+      .barra .estado { order: 5; width: 100%; justify-content: center; }
+      .estado span { white-space: normal; }
+      .previa.oculta > :not(.mostrar) { display: none; }
+      .mostrar { display: block; }
+      .barra .sub { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="barra">
+    <img src="img/logo-encabezado.png" alt="">
+    <div><div class="marca">Floriapp</div><div class="sub">Editor de la app</div></div>
+    <div class="sp"></div>
+    <span class="estado" id="estado" title=""><i></i><span>Cargando…</span></span>
+    <a href="./" target="_blank" rel="noopener">Abrir la app ↗</a>
+  </header>
+
+  <div class="zona">
+    <section class="panel" aria-label="Panel de edición">
+      <iframe id="panel" src="index.html?modo=editor#admin" title="Panel de edición"></iframe>
+    </section>
+
+    <aside class="previa oculta" id="previa" aria-label="Vista previa en teléfono">
+      <button class="mostrar" id="mostrar">📱 Mostrar / ocultar vista previa</button>
+      <div class="controles">
+        <select id="equipo" aria-label="Teléfono">
+          <option value="iphone">iPhone 15 (393 × 852)</option>
+          <option value="iphonemax">iPhone 15 Pro Max (430 × 932)</option>
+          <option value="iphonese">iPhone SE (375 × 667)</option>
+          <option value="galaxy">Samsung Galaxy S24 (360 × 780)</option>
+          <option value="pixel">Google Pixel 8 (412 × 915)</option>
+          <option value="android">Android pequeño (360 × 640)</option>
+          <option value="ipad">iPad (768 × 1024)</option>
+        </select>
+        <button id="girar" title="Girar el teléfono">⟳ Girar</button>
+        <button id="recargar" title="Volver a abrir la app">↻ Recargar</button>
+      </div>
+      <div class="ir" id="ir">
+        <button data-h="#inicio">🏠 Inicio</button>
+        <button data-h="#simulador">🎨 Simular</button>
+        <button data-h="#calculadora">🧮 Calcular</button>
+        <button data-h="#sedes">📍 Sedes</button>
+        <button data-h="#catalogo">🪣 Productos</button>
+        <button data-h="#mayoristas">🏗️ Mayoristas</button>
+        <button data-h="#perfil">👤 Perfil</button>
+      </div>
+      <div class="lienzo" id="lienzo">
+        <div class="telefono" id="telefono">
+          <div class="isla"></div>
+          <div class="pantalla" id="pantalla">
+            <div class="estatus" aria-hidden="true"><span id="hora">9:41</span><span>▂▄▆ &nbsp;🔋</span></div>
+            <iframe id="vista" src="index.html?modo=vista#inicio" title="Vista previa de la app"></iframe>
+          </div>
+        </div>
+      </div>
+      <div class="medida" id="medida"></div>
+      <p class="aviso">La vista previa se actualiza sola cada vez que guardas un cambio en el panel. Puedes tocarla y navegar como en un teléfono.</p>
+    </aside>
+  </div>
+
+  <script>
+  (function () {
+    var EQUIPOS = {
+      iphone:    { w: 393, h: 852,  tipo: "" },
+      iphonemax: { w: 430, h: 932,  tipo: "" },
+      iphonese:  { w: 375, h: 667,  tipo: "boton" },
+      galaxy:    { w: 360, h: 780,  tipo: "android" },
+      pixel:     { w: 412, h: 915,  tipo: "android" },
+      android:   { w: 360, h: 640,  tipo: "android" },
+      ipad:      { w: 768, h: 1024, tipo: "tableta" }
+    };
+    var $ = function (id) { return document.getElementById(id); };
+    var tel = $("telefono"), pant = $("pantalla"), lienzo = $("lienzo"), vista = $("vista"), panel = $("panel");
+    var horizontal = false;
+    try { var g = JSON.parse(localStorage.getItem("floriapp-editor") || "{}"); if (EQUIPOS[g.equipo]) $("equipo").value = g.equipo; horizontal = !!g.horizontal; } catch (e) {}
+
+    function guardarPref() { try { localStorage.setItem("floriapp-editor", JSON.stringify({ equipo: $("equipo").value, horizontal: horizontal })); } catch (e) {} }
+
+    /* Tamaño del teléfono: medida real del equipo, reducida para que quepa en la columna */
+    function ajustar() {
+      var eq = EQUIPOS[$("equipo").value];
+      var w = horizontal ? eq.h : eq.w, h = horizontal ? eq.w : eq.h;
+      pant.style.width = w + "px"; pant.style.height = h + "px";
+      tel.className = "telefono " + eq.tipo + (horizontal ? " horizontal" : "");
+      var ancho = tel.offsetWidth, alto = tel.offsetHeight;
+      var esc = Math.min(1, (lienzo.clientWidth - 8) / ancho, (lienzo.clientHeight - 4) / alto);
+      if (!(esc > 0)) esc = 1;
+      tel.style.transform = "scale(" + esc + ")";
+      tel.style.marginBottom = (-(1 - esc) * alto) + "px";
+      $("medida").textContent = w + " × " + h + " px" + (esc < 1 ? " · al " + Math.round(esc * 100) + " %" : "");
+    }
+    $("equipo").onchange = function () { guardarPref(); ajustar(); };
+    $("girar").onclick = function () { horizontal = !horizontal; guardarPref(); ajustar(); };
+    $("recargar").onclick = function () { vista.contentWindow.location.reload(); };
+    $("mostrar").onclick = function () { $("previa").classList.toggle("oculta"); setTimeout(ajustar, 50); };
+    window.addEventListener("resize", ajustar);
+    var reloj = function () { var d = new Date(); $("hora").textContent = d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); };
+    reloj(); setInterval(reloj, 20000);
+    ajustar();
+
+    /* Botones para saltar a una pantalla de la app */
+    function marcar(h) { [].forEach.call(document.querySelectorAll("#ir button"), function (b) { b.classList.toggle("on", b.dataset.h === h); }); }
+    function ir(h) { vista.contentWindow.postMessage({ flori: "ir", hash: h }, location.origin); marcar(h); }
+    [].forEach.call(document.querySelectorAll("#ir button"), function (b) { b.onclick = function () { ir(b.dataset.h); }; });
+    vista.addEventListener("load", function () {
+      try { var w = vista.contentWindow; marcar("#" + ((w.location.hash.slice(1) || "inicio").split(/[/?]/)[0]));
+        w.addEventListener("hashchange", function () { marcar("#" + ((w.location.hash.slice(1) || "inicio").split(/[/?]/)[0])); }); } catch (e) {}
+    });
+
+    /* Al cambiar de pestaña en el panel, el teléfono muestra esa pantalla */
+    var PANTALLA_DE = { empresa: "#inicio", sedes: "#sedes", productos: "#catalogo", colores: "#simulador",
+                        clientes: "#perfil", vendedores: "#vendedores", mayoristas: "#mayoristas" };
+    window.addEventListener("message", function (e) {
+      if (e.origin !== location.origin || !e.data || e.data.flori !== "tab") return;
+      if (PANTALLA_DE[e.data.tab]) ir(PANTALLA_DE[e.data.tab]);
+    });
+
+    /* Estado: ¿los cambios llegan a la app oficial? */
+    var est = $("estado");
+    function revisar() {
+      try { var c = vista.contentDocument.documentElement.style.getPropertyValue("--primario"); if (c) tel.style.setProperty("--primario", c); } catch (e) {}
+      var w = panel.contentWindow, D = w && w.Datos;
+      if (!D) return;
+      var poner = function (ok, txt, tip) { est.classList.toggle("ok", ok); est.lastChild.textContent = txt; est.title = tip; };
+      if (!D.cloud) return poner(false, "Modo demo: los cambios quedan solo en este equipo", "Conecta Supabase en Empresa > Servidor para publicar los cambios para todos.");
+      D.esAdmin().then(function (adm) {
+        if (adm) poner(true, "Conectado: los cambios se publican en la app oficial", "Cada cambio guardado en el panel se publica para todos los clientes en menos de un segundo.");
+        else poner(false, "Inicia sesión con una cuenta administradora", "Sin una cuenta administradora los cambios no se publican.");
+      }).catch(function () {});
+    }
+    setInterval(revisar, 3000); panel.addEventListener("load", function () { setTimeout(revisar, 1500); });
+  })();
+  </script>
+</body>
+</html>
