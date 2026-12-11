@@ -391,7 +391,7 @@
           <div class="list">${D().niveles.map(n => `<div><span style="font-size:1.6rem">${n.icono}</span><span style="flex:1"><b>${esc(n.nombre)}</b> <small class="muted">desde ${money(n.minimo)}</small><br><small>${esc(n.beneficio)}</small></span></div>`).join("")}</div></div>
           ${cloud ? `<div class="card"><h3>Entra o crea tu cuenta</h3>
             <button class="btn oauth full" data-oauth="google">${ICONO_GOOGLE} Continuar con Gmail</button>
-            <button class="btn oauth full" data-oauth="azure">${ICONO_MS} Continuar con Outlook</button>
+            ${(D().empresa.loginOutlook ?? window.FLORI_DEFAULT.empresa.loginOutlook) ? `<button class="btn oauth full" data-oauth="azure">${ICONO_MS} Continuar con Outlook</button>` : ""}
             <p class="muted" style="text-align:center;margin:10px 0 0">o con tu correo y contraseña</p></div>
           <form class="card" id="ini"><h3>Ya tengo cuenta</h3>
             <label>Correo</label><input name="email" type="email" required autocomplete="email">
