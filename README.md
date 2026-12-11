@@ -86,7 +86,7 @@ La app ya no usa enlaces de confirmación: pide el código de 6 dígitos que lle
 2. **Plantilla "Confirm signup"** (*Authentication → Emails → Templates*): asunto `Tu código de Floriapp: {{ .Token }}` y en el cuerpo muestra `{{ .Token }}` en lugar de `{{ .ConfirmationURL }}`.
 3. **Largo del código**: en *Authentication → Sign In / Providers → Email* deja **Email OTP Length = 6**.
 4. **Gmail**: crea un cliente OAuth (tipo *Aplicación web*) en Google Cloud Console con la URI de redirección `https://TU-PROYECTO.supabase.co/auth/v1/callback` y pega el Client ID y Secret en *Providers → Google*.
-5. **Outlook**: en portal.azure.com → *App registrations* registra una app para "cuentas de cualquier organización y cuentas personales de Microsoft", con la misma URI de redirección; crea un *client secret* y pégalos en *Providers → Azure* (Azure Tenant URL vacío).
+5. **Outlook**: en portal.azure.com → *App registrations* registra una app para "cuentas de cualquier organización y cuentas personales de Microsoft", con la misma URI de redirección; crea un *client secret* y pégalos en *Providers → Azure* (Azure Tenant URL vacío). Luego pon `loginOutlook: true` en `js/data.js` para mostrar el botón (viene escondido).
 6. Ejecuta `supabase/actualizacion-registro.sql` en el SQL Editor (agrega el nombre de usuario único).
 
 **Seguridad incluida** (reglas de la base de datos, no solo de la app):

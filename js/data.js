@@ -27,7 +27,8 @@ window.FLORI_DEFAULT = {
     googleMapsApiKey: "",              // opcional, para traer reseñas reales de Google
     inventarioApiUrl: "",              // futuro: endpoint con stock real por sucursal
     supabaseUrl: "https://vbphateggzcwswuegntj.supabase.co",                // servidor: Project URL de Supabase (ver README)
-    supabaseAnonKey: "sb_publishable_NVMLYrsX2eHKI6bfZ2RDkg_cJTTjsOg"              // servidor: anon public key de Supabase
+    supabaseAnonKey: "sb_publishable_NVMLYrsX2eHKI6bfZ2RDkg_cJTTjsOg",              // servidor: anon public key de Supabase
+    loginOutlook: false                                                       // true = mostrar "Continuar con Outlook" (requiere el proveedor Azure activo en Supabase)
   },
 
   sedes: [
