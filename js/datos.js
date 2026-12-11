@@ -12,6 +12,17 @@
 (function () {
   const OFICIAL = "oficial";
   const dataURLtoBlob = async (u) => (await fetch(u)).blob();
+  // Mensajes de Supabase Auth en español
+  const traducirError = (e) => {
+    const m = (e && e.message) || String(e);
+    if (/not authorized/i.test(m)) return "El servidor de correo de la app aún no puede escribir a esa dirección. Avísale a Floripaint.";
+    if (/rate limit|too many|security purposes/i.test(m)) return "Se enviaron demasiados correos. Espera un momento e inténtalo de nuevo.";
+    if (/already registered/i.test(m)) return "Ese correo ya tiene una cuenta. Entra con tu contraseña.";
+    if (/password/i.test(m) && /at least|short/i.test(m)) return "La contraseña debe tener al menos 6 caracteres.";
+    if (/invalid.*email|email.*invalid/i.test(m)) return "Ese correo no es válido.";
+    if (/reservado/i.test(m)) return m;
+    return m;
+  };
 
   /* ------------------------------------------------------------------ */
   /* MODO LOCAL (sin servidor)                                           */
@@ -27,12 +38,32 @@
     async me() { return Store.currentUser(); },
     async localUsers() { return Store.users().filter(x => x.rol !== "oficial"); },
     async useLocal(id) { Store.login(id); },
+    /* Registro: en modo demo el "correo" con el código se simula con un aviso */
     async signUp(f) {
-      if (Store.isReservedName(f.nombre)) throw new Error(`“${Store.data.empresa.nombre}” es el perfil oficial y no puede usarse.`);
-      const u = Store.upsertUser({ id: Store.uid(), rol: "cliente", nombre: f.nombre, telefono: f.telefono, email: f.email, compras: [], creado: Date.now() });
-      Store.login(u.id); return { ok: true };
+      const codigo = String(Math.floor(100000 + Math.random() * 900000));
+      sessionStorage.setItem("floriapp:codigo", JSON.stringify({ email: f.email || "", codigo }));
+      return { ok: true, confirmar: true, email: f.email || "", demo: codigo };
     },
+    async verificarCodigo(email, codigo) {
+      const p = JSON.parse(sessionStorage.getItem("floriapp:codigo") || "null");
+      if (!p || p.codigo !== codigo) throw new Error("Código incorrecto o vencido");
+      sessionStorage.removeItem("floriapp:codigo");
+      const u = Store.upsertUser({ id: Store.uid(), rol: "cliente", nombre: "", usuario: "", telefono: "", email: p.email, compras: [], creado: Date.now() });
+      Store.login(u.id);
+    },
+    async reenviarCodigo(email) { return this.signUp({ email }); },
     async signIn() { throw new Error("Sin servidor configurado"); },
+    tomarErrorAuth() { return null; },
+    async signInOAuth() { throw new Error("Para entrar con Google u Outlook la app debe estar conectada a Supabase"); },
+    async usuarioDisponible(usuario) {
+      if (Store.isReservedName(usuario)) return false;
+      const me = Store.currentUser();
+      return !Store.users().some(x => x.id !== (me && me.id) && (x.usuario || "").toLowerCase() === usuario.toLowerCase());
+    },
+    async guardarUsuario(usuario, telefono) {
+      if (!(await this.usuarioDisponible(usuario))) throw new Error("Ese nombre de usuario ya está en uso");
+      const u = Store.currentUser(); u.usuario = usuario; u.nombre = usuario; u.telefono = telefono; Store.upsertUser(u);
+    },
     async signOut() { Store.logout(); },
     async actAsOficial() { Store.login(this.oficial().id); },
     async addCompra(factura, monto) { const u = Store.currentUser(); u.compras = u.compras || []; u.compras.push({ id: Store.uid(), factura, monto: +monto, at: Date.now(), ok: false }); Store.upsertUser(u); },
@@ -95,7 +126,15 @@
   const Nube = {
     cloud: true, sb: null, _me: undefined,
     async init(url, key) {
-      this.sb = window.supabase.createClient(url, key);
+      this.sb = window.supabase.createClient(url, key, { auth: { flowType: "pkce" } });
+      // Vuelta de Google / Outlook: Supabase canjea el ?code= de la dirección al iniciar.
+      const q = new URLSearchParams(location.search);
+      if (q.has("code") || q.has("error")) {
+        await this.sb.auth.getSession();
+        if (q.get("error")) this.authError = q.get("error_description") || "No se pudo entrar con esa cuenta";
+        ["code", "error", "error_code", "error_description", "state"].forEach(k => q.delete(k));
+        history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + "#perfil");
+      }
       // Contenido editable compartido
       const { data } = await this.sb.from("contenido").select("data").eq("id", 1).maybeSingle();
       if (data && data.data) {
@@ -115,7 +154,7 @@
       let { data: p } = await this.sb.from("profiles").select("*").eq("id", uid).maybeSingle();
       if (!p) { // primera vez (después de confirmar el correo)
         const md = session.user.user_metadata || {};
-        const r = await this.sb.from("profiles").insert({ id: uid, nombre: md.nombre || session.user.email.split("@")[0], telefono: md.telefono || "", email: session.user.email }).select().single();
+        const r = await this.sb.from("profiles").insert({ id: uid, nombre: md.full_name || md.name || md.nombre || session.user.email.split("@")[0], telefono: md.telefono || "", email: session.user.email }).select().single();
         if (r.error) throw r.error; p = r.data;
       }
       const { data: compras } = await this.sb.from("compras").select("*").eq("user_id", uid).order("created_at");
@@ -124,13 +163,51 @@
       return (this._me = p);
     },
     async localUsers() { return []; },
+    /* Registro con correo: Supabase envía un código de 6 dígitos (plantilla "Confirm signup" con {{ .Token }}) */
     async signUp(f) {
-      if (Store.isReservedName(f.nombre)) throw new Error(`“${Store.data.empresa.nombre}” es el perfil oficial y no puede usarse.`);
-      const { data, error } = await this.sb.auth.signUp({ email: f.email, password: f.password, options: { emailRedirectTo: location.origin + location.pathname + "#perfil", data: { nombre: f.nombre, telefono: f.telefono } } });
-      if (error) throw error; this._me = undefined;
-      return { ok: true, confirmar: !data.session };
+      const { data, error } = await this.sb.auth.signUp({ email: f.email, password: f.password });
+      if (error) throw new Error(traducirError(error));
+      // Correo ya registrado y confirmado: Supabase no envía nada y devuelve un usuario sin identidades
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new Error("Ese correo ya tiene una cuenta. Entra con tu contraseña en “Ya tengo cuenta”.");
+      this._me = undefined;
+      return { ok: true, confirmar: !data.session, email: f.email };
     },
-    async signIn(email, password) { const { error } = await this.sb.auth.signInWithPassword({ email, password }); if (error) throw new Error("Correo o contraseña incorrectos"); this._me = undefined; },
+    async verificarCodigo(email, codigo) {
+      let r = await this.sb.auth.verifyOtp({ email, token: codigo, type: "email" });
+      if (r.error) r = await this.sb.auth.verifyOtp({ email, token: codigo, type: "signup" });
+      if (r.error) throw new Error("Código incorrecto o vencido");
+      this._me = undefined;
+    },
+    async reenviarCodigo(email) {
+      const { error } = await this.sb.auth.resend({ type: "signup", email });
+      if (error) throw new Error(traducirError(error)); return { ok: true };
+    },
+    async signIn(email, password) {
+      const { error } = await this.sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        if (error.code === "email_not_confirmed" || /not confirmed/i.test(error.message)) { const e = new Error("Tu correo aún no está confirmado"); e.sinConfirmar = true; throw e; }
+        throw new Error("Correo o contraseña incorrectos");
+      }
+      this._me = undefined;
+    },
+    tomarErrorAuth() { const e = this.authError; this.authError = null; return e; },
+    async signInOAuth(proveedor) {
+      const { error } = await this.sb.auth.signInWithOAuth({ provider: proveedor, options: {
+        redirectTo: location.origin + location.pathname + location.search,
+        scopes: proveedor === "azure" ? "email openid profile" : undefined } });
+      if (error) throw new Error(/not enabled|Unsupported provider/i.test(error.message) ? "Este acceso aún no está activado. Avísale a Floripaint." : traducirError(error));
+    },
+    async usuarioDisponible(usuario) {
+      if (Store.isReservedName(usuario)) return false;
+      const { data, error } = await this.sb.rpc("usuario_disponible", { u: usuario });
+      if (error) throw new Error("No se pudo comprobar el nombre de usuario"); return !!data;
+    },
+    async guardarUsuario(usuario, telefono) {
+      const me = await this.me();
+      const { error } = await this.sb.from("profiles").update({ usuario, nombre: usuario, telefono }).eq("id", me.id);
+      if (error) throw new Error(error.code === "23505" ? "Ese nombre de usuario ya está en uso" : traducirError(error));
+      this._me = undefined;
+    },
     async signOut() { await this.sb.auth.signOut(); this._me = null; },
     async actAsOficial() {},
     async addCompra(factura, monto) { const me = await this.me(); const { error } = await this.sb.from("compras").insert({ user_id: me.id, factura, monto: +monto }); if (error) throw error; this._me = undefined; },

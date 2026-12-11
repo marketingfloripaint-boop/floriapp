@@ -16,6 +16,13 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 
+-- Nombre de usuario único (se elige después de confirmar el correo o entrar con Gmail/Outlook)
+alter table public.profiles add column if not exists usuario text;
+create unique index if not exists profiles_usuario_unico on public.profiles (lower(usuario));
+do $$ begin
+  alter table public.profiles add constraint usuario_formato check (usuario ~ '^[a-z0-9._]{3,20}$');
+exception when duplicate_object then null; end $$;
+
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.profiles where id = auth.uid() and rol = 'admin');
@@ -39,7 +46,7 @@ begin
       new.vendedor_estado := old.vendedor_estado;
     end if;
   end if;
-  if regexp_replace(lower(new.nombre), '[^a-z0-9]', '', 'g') like '%floripaint%' then
+  if regexp_replace(lower(new.nombre || ' ' || coalesce(new.usuario, '')), '[^a-z0-9]', '', 'g') like '%floripaint%' then
     raise exception 'El nombre Floripaint está reservado para el perfil oficial';
   end if;
   return new;
@@ -47,6 +54,15 @@ end $$;
 drop trigger if exists proteger_perfil on public.profiles;
 create trigger proteger_perfil before insert or update on public.profiles
   for each row execute function public.proteger_perfil();
+
+-- Permite a la app saber si un nombre de usuario está libre sin ver los perfiles de otros
+create or replace function public.usuario_disponible(u text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select u ~ '^[a-z0-9._]{3,20}$'
+    and regexp_replace(lower(u), '[^a-z0-9]', '', 'g') not like '%floripaint%'
+    and not exists (select 1 from public.profiles where lower(usuario) = lower(u) and id is distinct from auth.uid());
+$$;
+grant execute on function public.usuario_disponible(text) to anon, authenticated;
 
 alter table public.profiles enable row level security;
 drop policy if exists "perfil propio o admin" on public.profiles;

@@ -175,3 +175,16 @@ h2 { color: var(--primario-osc); }
 .modo-editor .top, .modo-editor nav.bottom, .modo-editor .fab, .modo-editor #cerrarfab { display: none !important; }
 .modo-editor body { padding-bottom: 24px; background: #F6F8F8; }
 .modo-editor .app { max-width: 1100px; padding: 0 8px; }
+
+/* ---------- Registro: botones Gmail/Outlook, código de 6 dígitos y usuario ---------- */
+.btn.oauth { background: #fff; color: #1f1f1f; border: 1px solid var(--borde); margin-top: 8px; font-weight: 600; }
+.otp { display: flex; gap: 8px; justify-content: center; margin: 14px 0 6px; }
+.otp input { width: 46px; height: 56px; padding: 0; text-align: center; font-size: 1.5rem; font-weight: 700; border-radius: 12px; border: 2px solid var(--borde); }
+.otp input:focus { outline: none; border-color: var(--primario); box-shadow: 0 0 0 3px rgba(0, 184, 158, .18); }
+.otp.mal { animation: otp-mal .35s; } .otp.mal input { border-color: var(--mal); }
+@keyframes otp-mal { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.usr { display: flex; align-items: center; border: 1px solid var(--borde); border-radius: 12px; background: #fff; padding-left: 12px; }
+.usr span { color: var(--primario-osc); font-weight: 700; }
+.usr input { border: 0; padding-left: 4px; }
+.ok-txt { color: var(--ok); font-weight: 600; } .mal-txt { color: var(--mal); font-weight: 600; }
+@media (max-width: 360px) { .otp { gap: 5px; } .otp input { width: 40px; height: 50px; } }
