@@ -107,6 +107,7 @@
     },
     events() { return read("events", []); },
     track(name, extra) {
+      if (window.FLORI_MODO) return; // en el editor y su vista previa no se mide nada
       const a = this.attribution() || {};
       const ev = { name, at: Date.now(), source: a.utm_source || "directo", medium: a.utm_medium || "",
                    campaign: a.utm_campaign || "", content: a.utm_content || "", ...(extra || {}) };

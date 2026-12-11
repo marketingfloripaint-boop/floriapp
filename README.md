@@ -36,6 +36,7 @@ Luego conecta tu dominio (por ejemplo `app.floripaint.com`).
 
 ## Editar el contenido
 
+- **Página de edición (recomendada)**: abre `editor.html` (por ejemplo `https://tu-sitio/editor.html`). A la izquierda está el panel de administración y a la derecha un **teléfono simulado** (iPhone, Samsung, Pixel, iPad; se puede girar) que muestra la app real y se actualiza sola con cada cambio. Con Supabase conectado y una cuenta administradora, cada cambio se publica al instante en la app oficial. La vista previa no cuenta en la medición.
 - **Desde la app**: ⚙️ Panel. Con Supabase conectado, los cambios se publican para todos; en modo demo se quedan en ese dispositivo.
 - **Para todos los usuarios**: en el Panel → 💾 Datos → *Descargar datos*, y pega ese contenido en `js/data.js` (reemplazando lo que va después de `window.FLORI_DEFAULT =`). Vuelve a publicar la carpeta.
 - Cuando cambies archivos del código, sube el número `?v=` en `index.html` (y `version` en `js/data.js` si cambiaste el contenido) para que los teléfonos descarguen la versión nueva.
@@ -47,6 +48,7 @@ Luego conecta tu dominio (por ejemplo `app.floripaint.com`).
 
 ```
 index.html          Estructura de la app
+editor.html         Página de edición con vista previa en teléfono
 css/styles.css      Diseño
 js/data.js          CONTENIDO (sedes, productos, colores, niveles, asistente)
 js/store.js         Guardado en el dispositivo

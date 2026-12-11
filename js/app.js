@@ -408,7 +408,7 @@
           } catch (err) { toast(err.message || "No se pudo crear el perfil"); }
         };
         const ini = $("#ini"); if (ini) ini.onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-          try { await Datos.signIn(f.email, f.password); Vistas.perfil(); } catch (err) { toast(err.message); } };
+          try { await Datos.signIn(f.email, f.password); if (window.FLORI_MODO === "editor") location.hash = "#admin"; else Vistas.perfil(); } catch (err) { toast(err.message); } };
         $$("[data-login]").forEach(a => a.onclick = async (e) => { e.preventDefault(); await Datos.useLocal(a.dataset.login); Vistas.perfil(); });
         return;
       }
@@ -576,6 +576,22 @@
 
   window.Flori = { Bot, Vistas, D, $, $$, esc, toast, money, fmt, waLink, fileToDataURL, aplicarConfig, router, conLeaflet, get mapas() { return mapas; } };
   Store.captureUTM(); aplicarConfig();
+  /* Editor: el panel solo muestra #admin (y #perfil para iniciar sesión) */
+  if (window.FLORI_MODO === "editor") {
+    const soloPanel = () => { const n = (location.hash.slice(1) || "").split(/[/?]/)[0]; if (n !== "admin" && n !== "perfil") { location.replace("#admin"); return true; } };
+    soloPanel(); window.addEventListener("hashchange", soloPanel);
+  }
+  /* Vista previa: se actualiza sola cuando el panel guarda un cambio */
+  if (window.FLORI_MODO === "vista") {
+    let t;
+    const refrescar = () => { clearTimeout(t); t = setTimeout(() => { Store._data = null; aplicarConfig(); router(); }, 150); };
+    window.addEventListener("storage", (e) => { if (e.key === "floriapp:data") refrescar(); });
+    window.addEventListener("message", (e) => {
+      if (e.origin !== location.origin || !e.data || !e.data.flori) return;
+      if (e.data.flori === "ir") { if (location.hash === e.data.hash) router(); else location.hash = e.data.hash; }
+      if (e.data.flori === "refrescar") refrescar();
+    });
+  }
   const arrancar = async () => { await Datos.init(); aplicarConfig(); window.addEventListener("hashchange", router); router(); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", arrancar); else setTimeout(arrancar, 0);
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});

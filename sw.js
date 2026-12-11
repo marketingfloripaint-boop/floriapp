@@ -1,5 +1,5 @@
 /* Floriapp · permite abrir la app sin conexión */
-const CACHE = "floriapp-v11";
+const CACHE = "floriapp-v12";
 const FILES = ["./", "index.html", "media/carga.mp4", "media/carga-inicio.jpg", "css/styles.css", "js/data.js", "js/store.js", "js/simulador.js", "js/asistente.js", "js/datos.js", "js/app.js", "js/admin.js", "js/flotantes.js", "img/flori-flotante.png", "vendor/supabase/supabase.js", "manifest.json", "img/flori.png", "img/logo-encabezado.png", "vendor/fonts/poppins-900-italic-latin.woff2", "img/logo.jpg", "img/mascota-192.png", "img/mascota-512.png", "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x))))));

@@ -266,6 +266,11 @@
     on("#reset", () => { if (confirmar("¿Borrar tus cambios y volver a los datos de fábrica?")) { Store.resetData(); F().aplicarConfig(); re(); } });
   }
   const confirmar = (t) => window.confirm(t);
+  /* En editor.html, la vista previa del teléfono salta a la pantalla de la pestaña que se edita */
+  function avisarEditor() {
+    if (window.FLORI_MODO !== "editor" || window.parent === window) return;
+    window.parent.postMessage({ flori: "tab", tab }, location.origin);
+  }
 
   async function render() {
     const { $$ } = F();
@@ -287,8 +292,8 @@
     vista.innerHTML = `<div class="row"><h2 style="flex:1">⚙️ Panel de Floripaint</h2><button class="btn sec sm" id="outadm">Salir</button></div>
       <div class="tabs">${Object.entries(nombres).map(([k, v]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${v}${k === "vendedores" && pendV ? ` (${pendV})` : ""}${k === "asistente" && pend.length ? ` (${pend.length})` : ""}</button>`).join("")}</div>
       <div id="tabc"><p class="muted">Cargando…</p></div>`;
-    $$("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; abierto = false; F().mapas.forEach(m => m.remove()); F().mapas.length = 0; render(); });
-    document.getElementById("outadm").onclick = async () => { sessionStorage.removeItem("flori-admin"); if (Datos.cloud) await Datos.signOut(); location.hash = "#inicio"; };
+    $$("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; avisarEditor(); abierto = false; F().mapas.forEach(m => m.remove()); F().mapas.length = 0; render(); });
+    document.getElementById("outadm").onclick = async () => { sessionStorage.removeItem("flori-admin"); if (Datos.cloud) await Datos.signOut(); if (window.FLORI_MODO === "editor") render(); else location.hash = "#inicio"; };
     try { document.getElementById("tabc").innerHTML = await Tabs[tab](); } catch (err) { document.getElementById("tabc").innerHTML = `<p class="muted">No se pudo cargar: ${F().esc(err.message)}</p>`; }
     bind();
   }
