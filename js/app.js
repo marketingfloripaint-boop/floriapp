@@ -5,12 +5,12 @@
    ===================================================================== */
 (function () {
   const D = () => Store.data;
+  const fotoEnCatalogo = p => p.soloCatalogo ? p.foto : Store.fotoProducto(p)?.src;
   const productosCatalogo = () => {
     const productos = D().productos;
     const ids = new Set(productos.map(p => p.id));
-    return [...productos, ...(window.FLORI_PRODUCTOS_FOTOS || []).filter(p => !ids.has(p.id))];
+    return [...productos, ...(window.FLORI_PRODUCTOS_FOTOS || []).filter(p => !ids.has(p.id))].filter(p => Boolean(fotoEnCatalogo(p)));
   };
-  const fotoEnCatalogo = p => p.soloCatalogo ? p.foto : Store.fotoProducto(p)?.src;
   const fpIconos = { flecha: "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 12h12m-5-5 5 5-5 5\"/></svg>", volver: "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m14.5 6-6 6 6 6\"/></svg>", buscar: "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10.5\" cy=\"10.5\" r=\"5.75\"/><path d=\"m15 15 4.2 4.2\"/></svg>", envase: "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><ellipse cx=\"12\" cy=\"6.2\" rx=\"7\" ry=\"2.6\"/><path d=\"m5 6.2 1.2 12c0 1.5 2.6 2.6 5.8 2.6s5.8-1.1 5.8-2.6l1.2-12M5.5 11.4c-.7.2-1.1.7-1.1 1.3 0 1.4 3.4 2.8 7.6 2.8s7.6-1.4 7.6-2.8c0-.6-.4-1.1-1.1-1.3\"/></svg>" };
   const filtrosProductos = { categoria: '', consulta: '' };
   const fotoProductoUI = (p, detalle = false) => {
