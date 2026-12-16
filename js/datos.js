@@ -218,7 +218,8 @@
       if (window.FLORI_MODO === "editor") regreso.searchParams.set("modo", "editor");
       const { error } = await this.sb.auth.signInWithOAuth({ provider: proveedor, options: {
         redirectTo: regreso.href,
-        scopes: proveedor === "azure" ? "email openid profile" : undefined } });
+        scopes: proveedor === "azure" ? "email openid profile" : undefined,
+        queryParams: proveedor === "google" ? { prompt: "select_account" } : undefined } });
       if (error) throw new Error(/not enabled|Unsupported provider/i.test(error.message) ? "Este acceso aún no está activado. Avísale a Floripaint." : traducirError(error));
     },
     async usuarioDisponible(usuario) {
@@ -232,7 +233,11 @@
       if (error) throw new Error(error.code === "23505" ? "Ese nombre de usuario ya está en uso" : traducirError(error));
       this._me = undefined;
     },
-    async signOut() { await this.sb.auth.signOut(); this._me = null; },
+    async signOut() {
+      const { error } = await this.sb.auth.signOut();
+      if (error) throw error;
+      this._me = null;
+    },
     async actAsOficial() {},
     async addCompra(factura, monto) { const me = await this.me(); const { error } = await this.sb.from("compras").insert({ user_id: me.id, factura, monto: +monto }); if (error) throw error; this._me = undefined; },
     async solicitarVendedor(v, fotos) {

@@ -401,7 +401,8 @@
           <div class="list">${D().niveles.map(n => `<div><span style="font-size:1.6rem">${n.icono}</span><span style="flex:1"><b>${esc(n.nombre)}</b> <small class="muted">desde ${money(n.minimo)}</small><br><small>${esc(n.beneficio)}</small></span></div>`).join("")}</div></div>
           ${errAuth ? `<div class="card" role="alert">${esc(errAuth)}</div>` : ""}
           ${cloud ? `<div class="card"><h3>Entra o crea tu cuenta</h3>
-            <button class="btn oauth full" data-oauth="google">${ICONO_GOOGLE} Continuar con Gmail</button>
+            <button class="btn oauth full" data-oauth="google">${ICONO_GOOGLE} Continuar con Google</button>
+            <p class="muted" style="text-align:center;margin:8px 0 12px">Elige la misma cuenta de Google u otra.</p>
             ${(D().empresa.loginOutlook ?? window.FLORI_DEFAULT.empresa.loginOutlook) ? `<button class="btn oauth full" data-oauth="azure">${ICONO_MS} Continuar con Outlook</button>` : ""}
             <p class="muted" style="text-align:center;margin:10px 0 0">o con tu correo y contraseña</p></div>
           <form class="card" id="ini"><h3>Ya tengo cuenta</h3>
@@ -436,7 +437,7 @@
       const esOficial = u.rol === "oficial" || u.rol === "admin";
       const nv = Store.nivelDe(u); const prog = nv.siguiente ? Math.min(100, (nv.total - nv.actual.minimo) / (nv.siguiente.minimo - nv.actual.minimo) * 100) : 100;
       const v = u.vendedor;
-      vista.innerHTML = `<div class="card row"><span class="avatar">${esc(u.nombre[0])}</span><div style="flex:1"><b>${esc(u.nombre)}</b>${userBadge(u)}${u.usuario && u.usuario !== u.nombre ? ` <small class="muted">@${esc(u.usuario)}</small>` : ""}<div class="muted">${esc(u.telefono || u.email || "")}</div></div><button class="btn sec sm" id="salir">Salir</button></div>
+      vista.innerHTML = `<div class="card row"><span class="avatar">${esc(u.nombre[0])}</span><div style="flex:1"><b>${esc(u.nombre)}</b>${userBadge(u)}${u.usuario && u.usuario !== u.nombre ? ` <small class="muted">@${esc(u.usuario)}</small>` : ""}<div class="muted">${esc(u.telefono || u.email || "")}</div></div><button class="btn sec sm" id="salir">Cerrar sesión</button></div>
         ${esOficial ? `<div class="card">Estás usando una cuenta del <b>equipo ${esc(D().empresa.nombre)}</b>. Responde a tus clientes en 💬 Mensajes y administra todo en ⚙️.</div>` : `
         <div class="card"><div class="nivel"><span class="ic">${nv.actual.icono}</span><div style="flex:1"><div class="muted">Tu nivel</div><h2 style="margin:0">${esc(nv.actual.nombre)}</h2></div><div style="text-align:right"><div class="muted">Compras</div><b>${money(nv.total)}</b></div></div>
           <div class="bar"><i style="width:${prog}%"></i></div>
@@ -451,7 +452,7 @@
           : v.estado === "verificado" ? `<p>✅ Eres <b>vendedor verificado</b>. Apareces en el directorio de vendedores.</p>`
           : v.estado === "rechazado" ? `<p>❌ Tu solicitud fue rechazada: ${esc(v.motivo || "documentos ilegibles")}.</p><button class="btn full" id="servend">Enviar de nuevo</button>`
           : `<p>⏳ Tu solicitud está <b>en revisión</b>. Te avisaremos al ser aprobada.</p>`}</div>`}`;
-      $("#salir").onclick = async () => { await Datos.signOut(); Vistas.perfil(); };
+      prepararCierreSesion();
       const fc = $("#fc"); if (fc) fc.onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
         try { await Datos.addCompra(f.factura, f.monto); toast("Compra enviada a revisión"); Vistas.perfil(); } catch (err) { toast(err.message); } };
       const sv = $("#servend"); if (sv) sv.onclick = () => formVendedor();
@@ -615,6 +616,17 @@
     cajas[0].focus();
   }
 
+  function prepararCierreSesion() {
+    const boton = $("#salir");
+    boton.onclick = async () => {
+      if (boton.disabled) return;
+      boton.disabled = true;
+      try { await Datos.signOut(); if (boton.isConnected) await Vistas.perfil(); }
+      catch { toast("No pudimos cerrar tu sesión. Inténtalo de nuevo."); }
+      finally { boton.disabled = false; }
+    };
+  }
+
   function pantallaUsuario(u) {
     const sugerido = String(u.nombre || (u.email || "").split("@")[0] || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9._]/g, "").slice(0, 20);
     vista.innerHTML = `<form class="card" id="fu"><div style="text-align:center;font-size:3rem">🎨</div><h2 style="text-align:center">Elige tu nombre de usuario</h2>
@@ -623,7 +635,9 @@
       <div class="usr"><span>@</span><input name="usuario" required minlength="3" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(sugerido)}"></div>
       <small id="usrmsg" class="muted">De 3 a 20 caracteres: letras, números, punto o guion bajo.</small>
       <label>Teléfono</label><input name="telefono" type="tel" required autocomplete="tel" value="${esc(u.telefono || "")}">
-      <button class="btn full" style="margin-top:12px">Guardar y continuar</button></form>`;
+      <button class="btn full" style="margin-top:12px">Guardar y continuar</button>
+      <button class="btn sec full" id="salir" type="button" style="margin-top:8px">Cerrar sesión</button></form>`;
+    prepararCierreSesion();
     const inp = $("#fu [name=usuario]"); const m = $("#usrmsg"); let t, libre = false;
     const revisar = () => {
       inp.value = inp.value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, ".").replace(/[^a-z0-9._]/g, "").slice(0, 20); const v = inp.value; libre = false; clearTimeout(t);
