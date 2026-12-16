@@ -12,39 +12,15 @@
   <!-- Mapa (Leaflet + OpenStreetMap, gratis y de código abierto) -->
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <script src="vendor/leaflet/leaflet.js" defer></script>
-  <link rel="stylesheet" href="css/styles.css?v=12">
+  <link rel="stylesheet" href="css/styles.css?v=18">
   <script>
-    /* La animación de carga sale solo al abrir la app. Si la página se recarga
-       (por ejemplo al deslizar hacia abajo para actualizar) no se repite. */
-    try { if (sessionStorage.getItem("cargaVista")) document.documentElement.classList.add("sin-carga"); else sessionStorage.setItem("cargaVista", "1"); } catch (e) {}
     /* Dentro del editor (editor.html) la app se abre en "modo editor" (solo el panel)
-       o en "modo vista" (vista previa del teléfono), sin animación de carga ni medición. */
+       o en "modo vista" (vista previa del teléfono), sin medición. */
     window.FLORI_MODO = (/[?&]modo=(editor|vista)\b/.exec(location.search) || [])[1] || "";
-    if (window.FLORI_MODO) document.documentElement.classList.add("sin-carga", "modo-" + window.FLORI_MODO);
+    if (window.FLORI_MODO) document.documentElement.classList.add("modo-" + window.FLORI_MODO);
   </script>
 </head>
 <body>
-  <!-- Animación de carga (media/carga.mp4). Se muestra solo al abrir la app. -->
-  <div id="carga" aria-label="Cargando Floripaint" role="img">
-    <video id="cargavid" muted playsinline autoplay preload="auto" poster="media/carga-inicio.jpg" disablepictureinpicture>
-      <source src="media/carga.webm" type="video/webm">
-      <source src="media/carga.mp4" type="video/mp4">
-    </video>
-    <button id="saltar" type="button">Saltar</button>
-  </div>
-  <script>
-    /* Oculta la animación al terminar (o a los 7 s como máximo, o si el teléfono no la puede reproducir) */
-    (function () {
-      var c = document.getElementById("carga"), v = document.getElementById("cargavid"), listo = false;
-      if (document.documentElement.classList.contains("sin-carga")) { v.removeAttribute("autoplay"); v.pause(); c.remove(); return; }
-      function fin() { if (listo) return; listo = true; c.classList.add("fuera"); setTimeout(function () { c.remove(); }, 600); }
-      v.addEventListener("ended", function () { setTimeout(fin, 350); });
-      v.addEventListener("error", fin, true);
-      document.getElementById("saltar").onclick = fin;
-      var p = v.play && v.play(); if (p && p.catch) p.catch(function () { setTimeout(fin, 1200); });
-      setTimeout(fin, 7000);
-    })();
-  </script>
   <div class="app">
     <header class="top">
       <a href="#inicio" class="logo" aria-label="Inicio"><img src="img/logo-encabezado.png" alt="Floripaint"></a>
