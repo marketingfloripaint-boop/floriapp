@@ -126,14 +126,32 @@
   const Nube = {
     cloud: true, sb: null, _me: undefined,
     async init(url, key) {
-      this.sb = window.supabase.createClient(url, key, { auth: { flowType: "pkce" } });
-      // Vuelta de Google / Outlook: Supabase canjea el ?code= de la dirección al iniciar.
-      const q = new URLSearchParams(location.search);
-      if (q.has("code") || q.has("error")) {
-        await this.sb.auth.getSession();
-        if (q.get("error")) this.authError = q.get("error_description") || "No se pudo entrar con esa cuenta";
-        ["code", "error", "error_code", "error_description", "state"].forEach(k => q.delete(k));
-        history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + "#perfil");
+      this.sb = window.supabase.createClient(url, key, { auth: { flowType: "pkce", detectSessionInUrl: false } });
+      // Canje único y explícito para mostrar fallos al volver del proveedor.
+      const regreso = new URL(location.href);
+      const q = regreso.searchParams;
+      const fragmento = new URLSearchParams(regreso.hash.slice(1));
+      const leer = k => q.get(k) || fragmento.get(k);
+      if (["code", "error", "error_code", "error_description", "sb_flow_id", "access_token"].some(k => leer(k))) {
+        const codigo = q.get("code");
+        if (leer("error") || leer("error_code") || leer("error_description")) {
+          this.authError = [leer("error"), leer("error_code")].includes("access_denied")
+            ? "Cancelaste el acceso o no se autorizó. Puedes intentarlo de nuevo."
+            : "El proveedor no pudo autorizar el acceso. Intenta de nuevo o entra con tu correo.";
+        } else if (codigo) {
+          try {
+            const flowId = leer("sb_flow_id");
+            const { data, error } = await this.sb.auth.exchangeCodeForSession(codigo, flowId ? { flowId } : undefined);
+            if (error || !data?.session) throw error || new Error("Sesión no disponible");
+          } catch {
+            this.authError = "No se pudo completar el acceso. Vuelve a intentarlo en el mismo navegador en el que lo iniciaste.";
+          }
+        } else {
+          this.authError = "No se recibió una confirmación válida. Vuelve a iniciar el acceso desde FloriApp.";
+        }
+        ["code", "error", "error_code", "error_description", "state", "sb_flow_id", "access_token", "refresh_token", "provider_token", "provider_refresh_token", "expires_in", "expires_at", "token_type"].forEach(k => q.delete(k));
+        regreso.hash = "perfil";
+        history.replaceState(history.state, "", regreso);
       }
       // Contenido editable compartido
       const { data } = await this.sb.from("contenido").select("data").eq("id", 1).maybeSingle();
@@ -151,10 +169,16 @@
       const { data: { session } } = await this.sb.auth.getSession();
       if (!session) return (this._me = null);
       const uid = session.user.id;
-      let { data: p } = await this.sb.from("profiles").select("*").eq("id", uid).maybeSingle();
+      const resultado = await this.sb.from("profiles").select("*").eq("id", uid).maybeSingle();
+      if (resultado.error) throw resultado.error;
+      let p = resultado.data;
       if (!p) { // primera vez (después de confirmar el correo)
         const md = session.user.user_metadata || {};
-        const r = await this.sb.from("profiles").insert({ id: uid, nombre: md.full_name || md.name || md.nombre || session.user.email.split("@")[0], telefono: md.telefono || "", email: session.user.email }).select().single();
+        const email = session.user.email || "";
+        const sugerido = String(md.full_name || md.name || md.nombre || email.split("@")[0] || "").trim();
+        const nombre = sugerido && !Store.isReservedName(sugerido)
+          && !sugerido.toLowerCase().replace(/[^a-z0-9]/g, "").includes("floripaint") ? sugerido : "Cliente";
+        const r = await this.sb.from("profiles").insert({ id: uid, nombre, telefono: md.telefono || "", email }).select().single();
         if (r.error) throw r.error; p = r.data;
       }
       const { data: compras } = await this.sb.from("compras").select("*").eq("user_id", uid).order("created_at");
@@ -167,15 +191,13 @@
     async signUp(f) {
       const { data, error } = await this.sb.auth.signUp({ email: f.email, password: f.password });
       if (error) throw new Error(traducirError(error));
-      // Correo ya registrado y confirmado: Supabase no envía nada y devuelve un usuario sin identidades
-      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new Error("Ese correo ya tiene una cuenta. Entra con tu contraseña en “Ya tengo cuenta”.");
+      // Mantener la respuesta genérica de Supabase para no revelar cuentas existentes.
       this._me = undefined;
       return { ok: true, confirmar: !data.session, email: f.email };
     },
     async verificarCodigo(email, codigo) {
-      let r = await this.sb.auth.verifyOtp({ email, token: codigo, type: "email" });
-      if (r.error) r = await this.sb.auth.verifyOtp({ email, token: codigo, type: "signup" });
-      if (r.error) throw new Error("Código incorrecto o vencido");
+      const { data, error } = await this.sb.auth.verifyOtp({ email, token: codigo, type: "email" });
+      if (error || !data?.session) throw new Error("No se pudo confirmar el código. Revisa los dígitos o solicita uno nuevo.");
       this._me = undefined;
     },
     async reenviarCodigo(email) {
@@ -192,8 +214,10 @@
     },
     tomarErrorAuth() { const e = this.authError; this.authError = null; return e; },
     async signInOAuth(proveedor) {
+      const regreso = new URL("index.html", location.href);
+      if (window.FLORI_MODO === "editor") regreso.searchParams.set("modo", "editor");
       const { error } = await this.sb.auth.signInWithOAuth({ provider: proveedor, options: {
-        redirectTo: location.origin + location.pathname + location.search,
+        redirectTo: regreso.href,
         scopes: proveedor === "azure" ? "email openid profile" : undefined } });
       if (error) throw new Error(/not enabled|Unsupported provider/i.test(error.message) ? "Este acceso aún no está activado. Avísale a Floripaint." : traducirError(error));
     },

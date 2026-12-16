@@ -382,13 +382,24 @@
     },
 
     async perfil() {
-      const u = await Datos.me().catch(() => null);
+      const ruta = location.hash;
+      let u;
+      try { u = await Datos.me(); } catch {
+        if (location.hash !== ruta) return;
+        vista.innerHTML = '<div class="card"><h2>👤 Mi perfil</h2><p role="alert">No pudimos cargar tu perfil. No necesitas crear otra cuenta.</p><button class="btn" id="reintentarperfil">Reintentar</button></div>';
+        $("#reintentarperfil").onclick = () => Vistas.perfil();
+        return;
+      }
+      if (location.hash !== ruta) return;
       const cloud = Datos.cloud;
       if (!u) {
         const locales = await Datos.localUsers();
+        if (location.hash !== ruta) return;
+        const errAuth = Datos.tomarErrorAuth();
         vista.innerHTML = `<h2>👤 Mi perfil</h2>
           <div class="card"><p>Crea tu perfil para subir de nivel con tus compras, guardar colores y chatear con vendedores.</p>
           <div class="list">${D().niveles.map(n => `<div><span style="font-size:1.6rem">${n.icono}</span><span style="flex:1"><b>${esc(n.nombre)}</b> <small class="muted">desde ${money(n.minimo)}</small><br><small>${esc(n.beneficio)}</small></span></div>`).join("")}</div></div>
+          ${errAuth ? `<div class="card" role="alert">${esc(errAuth)}</div>` : ""}
           ${cloud ? `<div class="card"><h3>Entra o crea tu cuenta</h3>
             <button class="btn oauth full" data-oauth="google">${ICONO_GOOGLE} Continuar con Gmail</button>
             ${(D().empresa.loginOutlook ?? window.FLORI_DEFAULT.empresa.loginOutlook) ? `<button class="btn oauth full" data-oauth="azure">${ICONO_MS} Continuar con Outlook</button>` : ""}
@@ -404,7 +415,6 @@
             <button class="btn full">Crear mi cuenta</button>
             <p class="muted" style="text-align:center;margin:10px 0 0"><small>Al crear tu cuenta aceptas la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</small></p></form>
           ${locales.length ? `<div class="card"><h3>Entrar con un perfil de este teléfono</h3><div class="list">${locales.map(x => `<a href="#" data-login="${esc(x.id)}"><span class="avatar">${esc((x.nombre || x.email || "?")[0])}</span><span>${esc(x.nombre || x.email || "Perfil")}${userBadge(x)}</span></a>`).join("")}</div></div>` : ""}`;
-        const errAuth = Datos.tomarErrorAuth(); if (errAuth) toast(errAuth);
         $("#reg").onsubmit = async (e) => {
           e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const btn = e.submitter; if (btn) btn.disabled = true;
           try { const r = await Datos.signUp(f);
@@ -529,7 +539,7 @@
     vista.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:3rem">📧</div><h2>Revisa tu correo</h2>
       <p>Escribe el código de ${N} dígitos que enviamos a<br><b>${esc(email || "tu correo")}</b></p>
       <div class="otp" id="otp">${Array.from({ length: N }, (_, i) => `<input inputmode="numeric" pattern="[0-9]*" maxlength="${N}" aria-label="Dígito ${i + 1}" ${i === 0 ? 'autocomplete="one-time-code"' : 'autocomplete="off"'}>`).join("")}</div>
-      <p class="muted" id="otpmsg">Puedes pegar el código copiado y se comprobará solo.</p>
+      <p class="muted" id="otpmsg" role="status">Puedes pegar el código y se comprobará solo. Si ya tienes una cuenta, vuelve a Perfil e inicia sesión.</p>
       <button class="btn sec full" id="pegar" type="button">📋 Pegar código</button>
       <button class="btn sec full" id="reenviar" type="button" style="margin-top:8px">Reenviar código</button>
       <a href="#perfil" class="muted" id="otrocorreo" style="display:block;margin-top:12px">Usar otro correo</a></div>`;
@@ -543,9 +553,14 @@
       const codigo = cajas.map(c => c.value).join("");
       if (codigo.length !== N || ocupado) return;
       ocupado = true; msg.textContent = "Comprobando…"; cajas.forEach(c => c.disabled = true);
-      try { await Datos.verificarCodigo(email, codigo); toast("✅ Correo confirmado"); Vistas.perfil(); }
-      catch (err) {
-        ocupado = false; msg.textContent = err.message; cajas.forEach(c => { c.disabled = false; c.value = ""; });
+      try {
+        await Datos.verificarCodigo(email, codigo);
+        clearInterval(reloj);
+        if (msg.isConnected) { toast("✅ Correo confirmado"); Vistas.perfil(); }
+      } catch (err) {
+        ocupado = false;
+        if (!msg.isConnected) return;
+        msg.textContent = err.message; cajas.forEach(c => { c.disabled = false; c.value = ""; });
         $("#otp").classList.remove("mal"); void $("#otp").offsetWidth; $("#otp").classList.add("mal"); cajas[0].focus();
       }
     };
@@ -573,9 +588,29 @@
     };
     let espera = 0, reloj;
     const rb = $("#reenviar");
-    const contar = () => { espera = 60; clearInterval(reloj); reloj = setInterval(() => { espera--; rb.disabled = espera > 0; rb.textContent = espera > 0 ? `Reenviar código (${espera} s)` : "Reenviar código"; if (espera <= 0) clearInterval(reloj); }, 1000); rb.disabled = true; };
+    const contar = () => {
+      clearInterval(reloj);
+      const final = Date.now() + 60000;
+      const tick = () => {
+        if (!rb.isConnected) return clearInterval(reloj);
+        espera = Math.max(0, Math.ceil((final - Date.now()) / 1000));
+        rb.disabled = espera > 0;
+        rb.textContent = espera > 0 ? "Reenviar código (" + espera + " s)" : "Reenviar código";
+        if (!espera) clearInterval(reloj);
+      };
+      reloj = setInterval(tick, 1000); tick();
+    };
     contar();
-    rb.onclick = async () => { try { const r = await Datos.reenviarCodigo(email); if (r && r.demo) toast(`Modo demo: tu código nuevo es ${r.demo}`); else toast("Te enviamos un código nuevo"); contar(); } catch (err) { toast(err.message); } };
+    rb.onclick = async () => {
+      rb.disabled = true;
+      try {
+        const r = await Datos.reenviarCodigo(email);
+        if (!rb.isConnected) return;
+        if (r && r.demo) toast("Modo demo: tu código nuevo es " + r.demo);
+        else msg.textContent = "Si el correo aún necesita confirmación, recibirás un código nuevo.";
+        contar();
+      } catch (err) { if (rb.isConnected) { msg.textContent = err.message; rb.disabled = false; } }
+    };
     $("#otrocorreo").onclick = (e) => { e.preventDefault(); clearInterval(reloj); Vistas.perfil(); };
     cajas[0].focus();
   }
