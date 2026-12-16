@@ -5,6 +5,16 @@
    ===================================================================== */
 (function () {
   const D = () => Store.data;
+  const productosCatalogo = () => {
+    const productos = D().productos;
+    const ids = new Set(productos.map(p => p.id));
+    return [...productos, ...(window.FLORI_PRODUCTOS_FOTOS || []).filter(p => !ids.has(p.id))];
+  };
+  const fotoEnCatalogo = p => p.soloCatalogo ? p.foto : Store.fotoProducto(p)?.src;
+  const respaldoMiniatura = img => {
+    const icono = () => { if (img.parentElement) img.parentElement.textContent = "🪣"; };
+    if (img.complete && !img.naturalWidth) icono(); else img.addEventListener("error", icono, { once: true });
+  };
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -75,7 +85,7 @@
       ["👤", "Mi perfil y nivel", "Bronce, Plata, Oro, Diamante", "#perfil", "perfil nivel puntos cuenta"]
     ];
     secciones.forEach(([ic, t, s, h, k]) => { if (norm(t + " " + k).includes(q)) r.push({ ic, t, s, h }); });
-    D().productos.forEach(p => { if (norm(p.nombre + " " + (Store.fotoProducto(p)?.anterior || "") + " " + p.categoria + " " + p.descripcion).includes(q)) r.push({ ic: "🪣", t: p.nombre, s: `${p.categoria} · rinde ${p.rendimiento} m²/gal`, h: "#producto/" + p.id }); });
+    productosCatalogo().forEach(p => { if (norm(p.nombre + " " + (Store.fotoProducto(p)?.anterior || "") + " " + p.categoria + " " + (p.descripcion || "")).includes(q)) r.push({ ic: "🪣", t: p.nombre, s: p.soloCatalogo ? p.categoria : `${p.categoria} · rinde ${p.rendimiento} m²/gal`, h: "#producto/" + p.id }); });
     D().cartas.forEach(ct => { if (norm(ct.nombre).includes(q)) r.push({ ic: "🎨", t: "Colores " + ct.nombre, s: ct.colores.length + " colores · Probar en el simulador", h: "#simulador?carta=" + ct.id }); });
     Store.todosColores().forEach(c => { if (norm(c.nombre).includes(q)) r.push({ ic: `<span style="display:inline-block;width:20px;height:20px;border-radius:6px;background:${esc(c.hex)}"></span>`, t: c.nombre, s: c.carta + " · Probar en el simulador", h: "#simulador?carta=" + c.cartaId + "&c=" + encodeURIComponent(c.hex), raw: true }); });
     D().sedes.forEach(s => { if (norm(s.nombre + " " + s.ciudad + " " + s.direccion).includes(q)) r.push({ ic: "📍", t: s.nombre, s: s.direccion, h: "#sede/" + s.id }); });
@@ -199,31 +209,45 @@
     },
 
     catalogo() {
-      const cats = [...new Set(D().productos.map(p => p.categoria))];
+      const productos = productosCatalogo();
+      const cats = [...new Set(productos.map(p => p.categoria))];
       vista.innerHTML = `<h2>🪣 Productos</h2>
         <div class="tabs" id="cats"><button class="on" data-c="">Todos</button>${cats.map(c => `<button data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div>
         <div id="lista"></div>`;
       const pintar = (cat) => {
         const lista = $("#lista");
-        lista.innerHTML = D().productos.filter(p => !cat || p.categoria === cat).map(p => {
-          const foto = Store.fotoProducto(p);
+        lista.innerHTML = productos.filter(p => !cat || p.categoria === cat).map(p => {
+          const foto = fotoEnCatalogo(p);
           return `
           <a class="card row" href="#producto/${esc(p.id)}" style="text-decoration:none;color:inherit">
-            <span class="producto-miniatura" aria-hidden="true">${foto ? `<img src="${esc(foto.src)}" width="58" height="66" decoding="async" alt="">` : "🪣"}</span>
-            <div style="flex:1"><b>${esc(p.nombre)}</b><div class="muted">${esc(p.categoria)} · rinde ${fmt(p.rendimiento)} m²/galón</div>
-            <div class="muted">Galón ${money(p.precioGalon)} · Cuñete ${money(p.precioCunete)}</div></div><span>›</span></a>`;
+            <span class="producto-miniatura" aria-hidden="true">${foto ? `<img src="${esc(foto)}" width="58" height="66" ${p.soloCatalogo ? 'loading="lazy"' : ""} decoding="async" alt="">` : "🪣"}</span>
+            <div style="flex:1;min-width:0"><b>${esc(p.nombre)}</b><div class="muted">${esc(p.categoria)}${p.soloCatalogo ? "" : ` · rinde ${fmt(p.rendimiento)} m²/galón`}</div>
+            <div class="muted">${p.soloCatalogo ? "Precio y disponibilidad: consultar" : `Galón ${money(p.precioGalon)} · Cuñete ${money(p.precioCunete)}`}</div></div><span>›</span></a>`;
         }).join("");
-        $$(".producto-miniatura img", lista).forEach(img => {
-          const icono = () => { if (img.parentElement) img.parentElement.textContent = "🪣"; };
-          if (img.complete && !img.naturalWidth) icono(); else img.addEventListener("error", icono, { once: true });
-        });
+        $$(".producto-miniatura img", lista).forEach(respaldoMiniatura);
       };
       pintar("");
       $$("#cats button").forEach(b => b.onclick = () => { $$("#cats button").forEach(x => x.classList.remove("on")); b.classList.add("on"); pintar(b.dataset.c); });
     },
 
     producto(params, id) {
-      const p = D().productos.find(x => x.id === id); if (!p) return Vistas.catalogo();
+      const p = productosCatalogo().find(x => x.id === id); if (!p) return Vistas.catalogo();
+      if (p.soloCatalogo) {
+        vista.innerHTML = `
+          <a href="#catalogo" class="muted">‹ Productos</a>
+          <article class="card">
+            <h2>${esc(p.nombre)}</h2>
+            <span class="pill">${esc(p.categoria)}</span>
+            <div style="display:grid;place-items:center;margin:12px 0" id="foto-ficha-catalogo">
+              <img src="${esc(fotoEnCatalogo(p))}" width="192" height="192" decoding="async" alt="Envase de ${esc(p.nombre)}" style="width:min(100%,192px);height:auto;object-fit:contain">
+            </div>
+            <p class="muted">Consulta el precio, la disponibilidad y los datos técnicos en tu sede.</p>
+            <a href="#sedes" class="btn full">Consultar en sedes</a>
+          </article>`;
+        const img = $("#foto-ficha-catalogo img");
+        if (img) respaldoMiniatura(img);
+        return;
+      }
       const f = p.ficha || {};
       const filas = [["Acabado", f.acabado], ["Uso", f.uso], ["Base", f.base], ["Rendimiento", `${p.rendimiento} m² por galón por mano`],
         ["Manos recomendadas", p.manosRecomendadas], ["Secado al tacto", f.secadoTacto], ["Repintado", f.secadoRepinte],
