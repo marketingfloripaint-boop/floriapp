@@ -75,7 +75,7 @@
       ["👤", "Mi perfil y nivel", "Bronce, Plata, Oro, Diamante", "#perfil", "perfil nivel puntos cuenta"]
     ];
     secciones.forEach(([ic, t, s, h, k]) => { if (norm(t + " " + k).includes(q)) r.push({ ic, t, s, h }); });
-    D().productos.forEach(p => { if (norm(p.nombre + " " + p.categoria + " " + p.descripcion).includes(q)) r.push({ ic: "🪣", t: p.nombre, s: `${p.categoria} · rinde ${p.rendimiento} m²/gal`, h: "#producto/" + p.id }); });
+    D().productos.forEach(p => { if (norm(p.nombre + " " + (Store.fotoProducto(p)?.anterior || "") + " " + p.categoria + " " + p.descripcion).includes(q)) r.push({ ic: "🪣", t: p.nombre, s: `${p.categoria} · rinde ${p.rendimiento} m²/gal`, h: "#producto/" + p.id }); });
     D().cartas.forEach(ct => { if (norm(ct.nombre).includes(q)) r.push({ ic: "🎨", t: "Colores " + ct.nombre, s: ct.colores.length + " colores · Probar en el simulador", h: "#simulador?carta=" + ct.id }); });
     Store.todosColores().forEach(c => { if (norm(c.nombre).includes(q)) r.push({ ic: `<span style="display:inline-block;width:20px;height:20px;border-radius:6px;background:${esc(c.hex)}"></span>`, t: c.nombre, s: c.carta + " · Probar en el simulador", h: "#simulador?carta=" + c.cartaId + "&c=" + encodeURIComponent(c.hex), raw: true }); });
     D().sedes.forEach(s => { if (norm(s.nombre + " " + s.ciudad + " " + s.direccion).includes(q)) r.push({ ic: "📍", t: s.nombre, s: s.direccion, h: "#sede/" + s.id }); });
@@ -204,11 +204,19 @@
         <div class="tabs" id="cats"><button class="on" data-c="">Todos</button>${cats.map(c => `<button data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div>
         <div id="lista"></div>`;
       const pintar = (cat) => {
-        $("#lista").innerHTML = D().productos.filter(p => !cat || p.categoria === cat).map(p => `
+        const lista = $("#lista");
+        lista.innerHTML = D().productos.filter(p => !cat || p.categoria === cat).map(p => {
+          const foto = Store.fotoProducto(p);
+          return `
           <a class="card row" href="#producto/${esc(p.id)}" style="text-decoration:none;color:inherit">
-            <span style="font-size:2rem">🪣</span>
+            <span class="producto-miniatura" aria-hidden="true">${foto ? `<img src="${esc(foto.src)}" width="58" height="66" decoding="async" alt="">` : "🪣"}</span>
             <div style="flex:1"><b>${esc(p.nombre)}</b><div class="muted">${esc(p.categoria)} · rinde ${fmt(p.rendimiento)} m²/galón</div>
-            <div class="muted">Galón ${money(p.precioGalon)} · Cuñete ${money(p.precioCunete)}</div></div><span>›</span></a>`).join("");
+            <div class="muted">Galón ${money(p.precioGalon)} · Cuñete ${money(p.precioCunete)}</div></div><span>›</span></a>`;
+        }).join("");
+        $$(".producto-miniatura img", lista).forEach(img => {
+          const icono = () => { if (img.parentElement) img.parentElement.textContent = "🪣"; };
+          if (img.complete && !img.naturalWidth) icono(); else img.addEventListener("error", icono, { once: true });
+        });
       };
       pintar("");
       $$("#cats button").forEach(b => b.onclick = () => { $$("#cats button").forEach(x => x.classList.remove("on")); b.classList.add("on"); pintar(b.dataset.c); });

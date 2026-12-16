@@ -14,6 +14,14 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
+  // Fotos de galón publicadas para los productos existentes; no cambia las fichas.
+  const fotosCatalogo = new Map([
+    ["caucho-premium", { anterior: "Caucho Premium Interior/Exterior", nombre: "Galon Tipo A 4.4", src: "img/productos/tipo-a.png" }],
+    ["caucho-economico", { anterior: "Caucho Económico Tipo B", nombre: "Tipo B", src: "img/productos/tipo-b.png" }],
+    ["caucho-tipo-c", { anterior: "Caucho Tipo C", nombre: "Tipo C", src: "img/productos/tipo-c.png" }],
+    ["impermeabilizante", { anterior: "Impermeabilizante Techos 5 Años", nombre: "Florimanto", src: "img/productos/florimanto.png" }]
+  ]);
+
   const Store = {
     uid,
     /* ---------- Contenido editable (empresa, sedes, productos…) ---------- */
@@ -23,7 +31,16 @@
         // Si js/data.js trae una versión más nueva, se usa esa (los datos del servidor se cargan después)
         this._data = guardado && (guardado.version || 1) >= window.FLORI_DEFAULT.version ? guardado : clone(window.FLORI_DEFAULT);
       }
+      // Aplica también al contenido de Supabase o guardado en el teléfono.
+      for (const p of this._data.productos || []) {
+        const foto = fotosCatalogo.get(p.id);
+        if (foto && p.nombre === foto.anterior) p.nombre = foto.nombre;
+      }
       return this._data;
+    },
+    fotoProducto(p) {
+      const foto = fotosCatalogo.get(p.id);
+      return foto && p.nombre === foto.nombre ? foto : null;
     },
     /* Todos los colores de todas las cartas (sin repetir) */
     todosColores() {
