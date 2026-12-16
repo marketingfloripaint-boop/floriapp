@@ -11,10 +11,21 @@
     return [...productos, ...(window.FLORI_PRODUCTOS_FOTOS || []).filter(p => !ids.has(p.id))];
   };
   const fotoEnCatalogo = p => p.soloCatalogo ? p.foto : Store.fotoProducto(p)?.src;
-  const respaldoMiniatura = img => {
-    const icono = () => { if (img.parentElement) img.parentElement.textContent = "🪣"; };
-    if (img.complete && !img.naturalWidth) icono(); else img.addEventListener("error", icono, { once: true });
+  const fpIconos = { flecha: "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 12h12m-5-5 5 5-5 5\"/></svg>", volver: "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m14.5 6-6 6 6 6\"/></svg>", buscar: "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10.5\" cy=\"10.5\" r=\"5.75\"/><path d=\"m15 15 4.2 4.2\"/></svg>", envase: "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><ellipse cx=\"12\" cy=\"6.2\" rx=\"7\" ry=\"2.6\"/><path d=\"m5 6.2 1.2 12c0 1.5 2.6 2.6 5.8 2.6s5.8-1.1 5.8-2.6l1.2-12M5.5 11.4c-.7.2-1.1.7-1.1 1.3 0 1.4 3.4 2.8 7.6 2.8s7.6-1.4 7.6-2.8c0-.6-.4-1.1-1.1-1.3\"/></svg>" };
+  const filtrosProductos = { categoria: '', consulta: '' };
+  const fotoProductoUI = (p, detalle = false) => {
+    const src = fotoEnCatalogo(p);
+    const foto = src ? `<img src="${esc(src)}" width="240" height="240" ${detalle ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" alt="${detalle ? esc('Envase de ' + p.nombre) : ''}">` : '';
+    return `<div class="fp-product-media${detalle ? ' is-detail' : ''}${foto ? '' : ' is-placeholder'}" ${detalle ? '' : 'aria-hidden="true"'}>${foto || '<span class="fp-placeholder" aria-hidden="true">' + fpIconos.envase + '</span>'}</div>`;
   };
+  const validarFotosProductos = (raiz) => $$('.fp-product-media img', raiz).forEach(img => {
+    const recuperar = () => {
+      if (!img.parentElement) return;
+      img.parentElement.classList.add('is-placeholder');
+      img.parentElement.innerHTML = '<span class="fp-placeholder" aria-hidden="true">' + fpIconos.envase + '</span>';
+    };
+    if (img.complete && !img.naturalWidth) recuperar(); else img.addEventListener('error', recuperar, { once: true });
+  });
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -208,68 +219,112 @@
       Sim.onChange = () => { $("#hint").classList.add("hidden"); Store.track("simulador", { color: nombre }); };
     },
 
+
     catalogo() {
       const productos = productosCatalogo();
-      const cats = [...new Set(productos.map(p => p.categoria))];
-      vista.innerHTML = `<h2>🪣 Productos</h2>
-        <div class="tabs" id="cats"><button class="on" data-c="">Todos</button>${cats.map(c => `<button data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div>
-        <div id="lista"></div>`;
-      const pintar = (cat) => {
-        const lista = $("#lista");
-        lista.innerHTML = productos.filter(p => !cat || p.categoria === cat).map(p => {
-          const foto = fotoEnCatalogo(p);
-          return `
-          <a class="card row" href="#producto/${esc(p.id)}" style="text-decoration:none;color:inherit">
-            <span class="producto-miniatura" aria-hidden="true">${foto ? `<img src="${esc(foto)}" width="58" height="66" ${p.soloCatalogo ? 'loading="lazy"' : ""} decoding="async" alt="">` : "🪣"}</span>
-            <div style="flex:1;min-width:0"><b>${esc(p.nombre)}</b><div class="muted">${esc(p.categoria)}${p.soloCatalogo ? "" : ` · rinde ${fmt(p.rendimiento)} m²/galón`}</div>
-            <div class="muted">${p.soloCatalogo ? "Precio y disponibilidad: consultar" : `Galón ${money(p.precioGalon)} · Cuñete ${money(p.precioCunete)}`}</div></div><span>›</span></a>`;
-        }).join("");
-        $$(".producto-miniatura img", lista).forEach(respaldoMiniatura);
+      const categorias = [...new Set(productos.map(p => p.categoria).filter(Boolean))];
+      if (!categorias.includes(filtrosProductos.categoria)) filtrosProductos.categoria = "";
+      vista.innerHTML = `<section class="fp-catalog" aria-labelledby="fp-catalog-title">
+        <header class="fp-catalog-header">
+          <div><p class="fp-kicker">Catálogo Floripaint</p><h1 id="fp-catalog-title">Productos</h1>
+          <p class="fp-intro">Pinturas y complementos para tu próximo proyecto.</p></div>
+          <span class="fp-catalog-mark" aria-hidden="true">${fpIconos.envase}</span>
+        </header>
+        <div class="fp-catalog-search">${fpIconos.buscar}
+          <input id="fp-query" type="search" autocomplete="off" aria-label="Buscar en Productos" placeholder="Busca por nombre o categoría" value="${esc(filtrosProductos.consulta)}">
+        </div>
+        <div class="fp-catalog-chips" id="fp-categories" role="group" aria-label="Filtrar por categoría">
+          ${["", ...categorias].map(c => `<button type="button" data-cat="${esc(c)}" aria-pressed="${c === filtrosProductos.categoria}">${esc(c || "Todos")}</button>`).join("")}
+        </div>
+        <p class="fp-count" id="fp-count" role="status" aria-live="polite"></p>
+        <div class="fp-product-grid" id="lista"></div>
+      </section>`;
+      const lista = $("#lista");
+      const campo = $("#fp-query");
+      const chips = $$("#fp-categories button");
+      const pintar = () => {
+        const palabras = norm(filtrosProductos.consulta).trim().split(/\s+/).filter(Boolean);
+        const resultados = productos.filter(p => {
+          if (filtrosProductos.categoria && filtrosProductos.categoria !== p.categoria) return false;
+          const texto = norm([p.nombre, p.categoria, p.descripcion, Store.fotoProducto(p)?.anterior].filter(Boolean).join(" "));
+          return palabras.every(palabra => texto.includes(palabra));
+        });
+        $("#fp-count").textContent = `${resultados.length} ${resultados.length === 1 ? "producto" : "productos"}`;
+        lista.innerHTML = resultados.length ? resultados.map(p => `
+          <a class="fp-product-card" href="#producto/${esc(p.id)}">
+            ${fotoProductoUI(p)}
+            <div class="fp-card-info">
+              <span class="fp-card-category">${esc(p.categoria)}</span>
+              <h2 class="fp-card-name">${esc(p.nombre)}</h2>
+              ${p.soloCatalogo ? '<span class="fp-card-meta">Precio: consultar</span>' :
+              `<span class="fp-card-meta">Rinde ${fmt(p.rendimiento)} m²/galón</span>
+                <div class="fp-card-prices"><span><strong>${money(p.precioGalon)}</strong> Galón</span><span><strong>${money(p.precioCunete)}</strong> Cuñete</span></div>`}
+            </div>
+            <span class="fp-card-arrow" aria-hidden="true">${fpIconos.flecha}</span>
+          </a>`).join("") : `<div class="fp-empty"><h2>No encontramos productos</h2><p>Prueba con otro nombre o quita los filtros.</p><button type="button" id="fp-reset">Quitar filtros</button></div>`;
+        validarFotosProductos(lista);
+        const reset = $("#fp-reset");
+        if (reset) reset.onclick = () => {
+          filtrosProductos.categoria = filtrosProductos.consulta = "";
+          campo.value = "";
+          actualizarChips();
+          pintar();
+          campo.focus();
+        };
       };
-      pintar("");
-      $$("#cats button").forEach(b => b.onclick = () => { $$("#cats button").forEach(x => x.classList.remove("on")); b.classList.add("on"); pintar(b.dataset.c); });
+      const actualizarChips = () => chips.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.cat === filtrosProductos.categoria)));
+      chips.forEach(b => b.onclick = () => {
+        filtrosProductos.categoria = b.dataset.cat;
+        actualizarChips();
+        pintar();
+      });
+      campo.oninput = () => { filtrosProductos.consulta = campo.value; pintar(); };
+      pintar();
     },
 
     producto(params, id) {
       const p = productosCatalogo().find(x => x.id === id); if (!p) return Vistas.catalogo();
-      if (p.soloCatalogo) {
-        vista.innerHTML = `
-          <a href="#catalogo" class="muted">‹ Productos</a>
-          <article class="card">
-            <h2>${esc(p.nombre)}</h2>
-            <span class="pill">${esc(p.categoria)}</span>
-            <div style="display:grid;place-items:center;margin:12px 0" id="foto-ficha-catalogo">
-              <img src="${esc(fotoEnCatalogo(p))}" width="192" height="192" decoding="async" alt="Envase de ${esc(p.nombre)}" style="width:min(100%,192px);height:auto;object-fit:contain">
-            </div>
-            <p class="muted">Consulta el precio, la disponibilidad y los datos técnicos en tu sede.</p>
-            <a href="#sedes" class="btn full">Consultar en sedes</a>
-          </article>`;
-        const img = $("#foto-ficha-catalogo img");
-        if (img) respaldoMiniatura(img);
-        return;
-      }
       const f = p.ficha || {};
-      const filas = [["Acabado", f.acabado], ["Uso", f.uso], ["Base", f.base], ["Rendimiento", `${p.rendimiento} m² por galón por mano`],
+      const filas = p.soloCatalogo ? [] : [["Acabado", f.acabado], ["Uso", f.uso], ["Base", f.base], ["Rendimiento", `${p.rendimiento} m² por galón por mano`],
         ["Manos recomendadas", p.manosRecomendadas], ["Secado al tacto", f.secadoTacto], ["Repintado", f.secadoRepinte],
         ["Dilución", f.dilucion], ["Aplicación", f.aplicacion], ["Superficies", f.superficies], ["Lavabilidad", f.lavabilidad]].filter(r => r[1]);
-      vista.innerHTML = `
-        <a href="#catalogo" class="muted">‹ Productos</a>
-        <div class="card"><h2>${esc(p.nombre)}</h2><span class="pill">${esc(p.categoria)}</span><p>${esc(p.descripcion)}</p>
-          <div class="two"><div class="card" style="margin:0;text-align:center"><div class="muted">Galón</div><b>${money(p.precioGalon)}</b></div>
-          <div class="card" style="margin:0;text-align:center"><div class="muted">Cuñete (${D().galonesPorCunete} gal)</div><b>${money(p.precioCunete)}</b></div></div>
-        </div>
-        <div class="card"><h3>📄 Ficha técnica</h3><table class="h">${filas.map(r => `<tr><td class="muted">${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</table>
-          ${f.pdf ? `<a class="btn sec full" style="margin-top:10px" href="${esc(f.pdf)}" target="_blank" rel="noopener">Descargar ficha técnica (PDF)</a>` : ""}</div>
-        <div class="card"><h3>📦 Disponibilidad por sede</h3><div id="stock" class="list"></div>
-          <div class="muted" style="margin-top:6px">${D().empresa.inventarioApiUrl ? "Inventario en tiempo real." : "Disponibilidad referencial. Confírmala por WhatsApp."}</div></div>
-        <div class="two"><a class="btn" href="#calculadora?p=${esc(p.id)}">🧮 Calcular cuánto necesito</a>
-          <a class="btn wa" data-wa target="_blank" rel="noopener" href="${waLink(D().empresa.whatsapp, "Hola, quiero cotizar " + p.nombre)}">Cotizar</a></div>`;
+      vista.innerHTML = `<section class="fp-catalog fp-detail" aria-labelledby="fp-detail-title">
+        <a href="#catalogo" class="fp-back">${fpIconos.volver} Productos</a>
+        <article class="fp-detail-feature">
+          ${fotoProductoUI(p, true)}
+          <div class="fp-detail-info">
+            <span class="fp-kicker">${esc(p.categoria)}</span>
+            <h1 id="fp-detail-title">${esc(p.nombre)}</h1>
+            ${p.soloCatalogo ?
+              `<p class="fp-intro">Consulta el precio, la disponibilidad y los datos técnicos en tu sede.</p>
+              <a href="#sedes" class="btn fp-primary">Consultar en sedes ${fpIconos.flecha}</a>` :
+              `<p class="fp-intro">${esc(p.descripcion)}</p>
+              <div class="fp-detail-prices">
+                <div><span>Galón</span><strong>${money(p.precioGalon)}</strong></div>
+                <div><span>Cuñete (${esc(D().galonesPorCunete)} gal)</span><strong>${money(p.precioCunete)}</strong></div>
+              </div>
+              <div class="fp-detail-actions">
+                <a class="btn fp-secondary" href="#calculadora?p=${esc(p.id)}">Calcular pintura</a>
+                <a class="btn fp-primary" data-wa target="_blank" rel="noopener" href="${waLink(D().empresa.whatsapp, "Hola, quiero cotizar " + p.nombre)}">Cotizar ${fpIconos.flecha}</a>
+              </div>`}
+          </div>
+        </article>
+        ${p.soloCatalogo ? "" : `<div class="fp-detail-sections">
+          <section class="fp-detail-panel"><h2>Ficha técnica</h2><table class="h">${filas.map(r => `<tr><th scope="row">${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join("")}</table>
+            ${f.pdf ? `<a class="btn fp-secondary" href="${esc(f.pdf)}" target="_blank" rel="noopener">Descargar ficha técnica (PDF)</a>` : ""}</section>
+          <section class="fp-detail-panel"><h2>Disponibilidad por sede</h2><div id="stock" class="list"></div>
+            <p class="fp-intro">${D().empresa.inventarioApiUrl ? "Inventario en tiempo real." : "Disponibilidad referencial. Confírmala por WhatsApp."}</p></section>
+        </div>`}
+      </section>`;
+      validarFotosProductos(vista);
+      if (p.soloCatalogo) return;
+      const panelStock = $("#stock");
       const pintarStock = (stock) => {
-        $("#stock").innerHTML = D().sedes.map(s => { const st = stockLabel[stock[s.id]] || ["Consultar", ""];
+        panelStock.innerHTML = D().sedes.map(s => { const st = stockLabel[stock[s.id]] || ["Consultar", ""];
           return `<div><span style="flex:1">${esc(s.nombre)}</span><span class="pill ${st[1]}">${st[0]}</span></div>`; }).join("");
       };
       pintarStock(p.stock || {});
-      cargarInventario(p).then(s => s && pintarStock(s));
+      cargarInventario(p).then(s => { if (s && panelStock.isConnected) pintarStock(s); });
     },
 
     calculadora(params) {
