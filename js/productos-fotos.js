@@ -156,10 +156,11 @@ window.FLORI_PRODUCTOS_FOTOS = [
   },
   {
     "id": "foto-pintura-brocal",
-    "nombre": "Pintura Brocal",
+    "nombre": "Brocal",
     "categoria": "Pinturas especiales",
-    "foto": "img/productos/pintura-brocal.png",
-    "soloCatalogo": true
+    "foto": "img/productos/brocal-lata.png",
+    "soloCatalogo": true,
+    "descripcion": "Pintura Brocal"
   },
   {
     "id": "foto-pizarra",
@@ -243,6 +244,83 @@ window.FLORI_PRODUCTOS_FOTOS = [
     "nombre": "Tipo C cuñete",
     "categoria": "Caucho",
     "foto": "img/productos/tipo-c-cunete.png",
+    "soloCatalogo": true
+  },
+  {
+    "id": "foto-2-en-1",
+    "nombre": "2 en 1",
+    "categoria": "Esmalte",
+    "foto": "img/productos/2-en-1.png",
+    "soloCatalogo": true
+  },
+  {
+    "id": "foto-barniz",
+    "nombre": "Barniz",
+    "categoria": "Barnices",
+    "foto": "img/productos/barniz.png",
+    "soloCatalogo": true
+  },
+  {
+    "id": "foto-catalizador-epoxi",
+    "nombre": "Catalizador Epoxi",
+    "categoria": "Epoxi",
+    "foto": "img/productos/catalizador-epoxi.png",
+    "soloCatalogo": true
+  },
+  {
+    "id": "foto-epoxi",
+    "nombre": "Epoxi",
+    "categoria": "Epoxi",
+    "foto": "img/productos/epoxi.png",
+    "soloCatalogo": true
+  },
+  {
+    "id": "foto-esmalte-industrial-sintetico",
+    "nombre": "Esmalte Industrial sintético",
+    "categoria": "Esmalte",
+    "foto": "img/productos/esmalte-industrial-sintetico.png",
+    "soloCatalogo": true
+  },
+  {
+    "id": "foto-fondo-anticorrosivo-cuarto-de-galon",
+    "nombre": "Fondo Anticorrosivo Cuarto de Galon",
+    "categoria": "Fondo",
+    "foto": "img/productos/fondo-anticorrosivo-cuarto-de-galon.png",
+    "soloCatalogo": true
+  },
+  {
+    "id": "foto-fondo-anticorrosivo",
+    "nombre": "Fondo Anticorrosivo",
+    "categoria": "Fondo",
+    "foto": "img/productos/fondo-anticorrosivo.png",
+    "soloCatalogo": true
+  },
+  {
+    "id": "foto-fondo-cromato-de-zinc",
+    "nombre": "Fondo Cromato de Zinc",
+    "categoria": "Fondo",
+    "foto": "img/productos/fondo-cromato-de-zinc.png",
+    "soloCatalogo": true
+  },
+  {
+    "id": "foto-oleo-brillante",
+    "nombre": "Oleo Brillante",
+    "categoria": "Óleos",
+    "foto": "img/productos/oleo-brillante.png",
+    "soloCatalogo": true
+  },
+  {
+    "id": "foto-poliuretano",
+    "nombre": "Poliuretano",
+    "categoria": "Pinturas especiales",
+    "foto": "img/productos/poliuretano.png",
+    "soloCatalogo": true
+  },
+  {
+    "id": "foto-trafico",
+    "nombre": "Tráfico",
+    "categoria": "Pinturas especiales",
+    "foto": "img/productos/trafico.png",
     "soloCatalogo": true
   }
 ];

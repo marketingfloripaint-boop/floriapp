@@ -14,12 +14,13 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-  // Fotos de galón publicadas para los productos existentes; no cambia las fichas.
+  // Fotos publicadas para productos existentes; no cambia sus datos técnicos.
   const fotosCatalogo = new Map([
     ["caucho-premium", { anterior: "Caucho Premium Interior/Exterior", nombre: "Galon Tipo A 4.4", src: "img/productos/tipo-a.png" }],
     ["caucho-economico", { anterior: "Caucho Económico Tipo B", nombre: "Tipo B", src: "img/productos/tipo-b.png" }],
     ["caucho-tipo-c", { anterior: "Caucho Tipo C", nombre: "Tipo C", src: "img/productos/tipo-c.png" }],
-    ["impermeabilizante", { anterior: "Impermeabilizante Techos 5 Años", nombre: "Florimanto", src: "img/productos/florimanto.png" }]
+    ["impermeabilizante", { anterior: "Impermeabilizante Techos 5 Años", nombre: "Florimanto", src: "img/productos/florimanto.png" }],
+    ["esmalte-sintetico", { anterior: "Esmalte Sintético Brillante", nombre: "Esmalte Brillante", src: "img/productos/esmalte-brillante.png" }]
   ]);
 
   const Store = {
