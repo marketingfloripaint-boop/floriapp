@@ -256,9 +256,7 @@
             <div class="fp-card-info">
               <span class="fp-card-category">${esc(p.categoria)}</span>
               <h2 class="fp-card-name">${esc(p.nombre)}</h2>
-              ${p.soloCatalogo ? '<span class="fp-card-meta">Precio: consultar</span>' :
-              `<span class="fp-card-meta">Rinde ${fmt(p.rendimiento)} m²/galón</span>
-                <div class="fp-card-prices"><span><strong>${money(p.precioGalon)}</strong> Galón</span><span><strong>${money(p.precioCunete)}</strong> Cuñete</span></div>`}
+              ${p.soloCatalogo ? "" : `<span class="fp-card-meta">Rinde ${fmt(p.rendimiento)} m²/galón</span>`}
             </div>
             <span class="fp-card-arrow" aria-hidden="true">${fpIconos.flecha}</span>
           </a>`).join("") : `<div class="fp-empty"><h2>No encontramos productos</h2><p>Prueba con otro nombre o quita los filtros.</p><button type="button" id="fp-reset">Quitar filtros</button></div>`;
@@ -296,13 +294,10 @@
             <span class="fp-kicker">${esc(p.categoria)}</span>
             <h1 id="fp-detail-title">${esc(p.nombre)}</h1>
             ${p.soloCatalogo ?
-              `<p class="fp-intro">Consulta el precio, la disponibilidad y los datos técnicos en tu sede.</p>
+              `<p class="fp-intro">Consulta la disponibilidad y los datos técnicos en tu sede.</p>
               <a href="#sedes" class="btn fp-primary">Consultar en sedes ${fpIconos.flecha}</a>` :
               `<p class="fp-intro">${esc(p.descripcion)}</p>
-              <div class="fp-detail-prices">
-                <div><span>Galón</span><strong>${money(p.precioGalon)}</strong></div>
-                <div><span>Cuñete (${esc(D().galonesPorCunete)} gal)</span><strong>${money(p.precioCunete)}</strong></div>
-              </div>
+              <p class="fp-detail-sizes">Presentaciones: galón y cuñete (${esc(D().galonesPorCunete)} gal).</p>
               <div class="fp-detail-actions">
                 <a class="btn fp-secondary" href="#calculadora?p=${esc(p.id)}">Calcular pintura</a>
                 <a class="btn fp-primary" data-wa target="_blank" rel="noopener" href="${waLink(D().empresa.whatsapp, "Hola, quiero cotizar " + p.nombre)}">Cotizar ${fpIconos.flecha}</a>
@@ -364,16 +359,12 @@
         const gal = (m2 * manos) / p.rendimiento;
         const galCompra = Math.ceil(gal * 4) / 4;                      // redondeo a cuartos
         const cun = Math.floor(Math.ceil(gal) / gpc); const galSueltos = Math.ceil(gal) - cun * gpc;
-        const costoMix = cun * p.precioCunete + galSueltos * p.precioGalon;
-        const costoGal = Math.ceil(gal) * p.precioGalon;
         const mejor = galSueltos * p.precioGalon > p.precioCunete ? { c: cun + 1, g: 0 } : { c: cun, g: galSueltos };
-        const costo = Math.min(costoMix, (cun + 1) * p.precioCunete);
         const txt = [mejor.c ? `${mejor.c} cuñete${mejor.c > 1 ? "s" : ""}` : "", mejor.g ? `${mejor.g} galón${mejor.g > 1 ? "es" : ""}` : ""].filter(Boolean).join(" + ") || "—";
         $("#res").innerHTML = m2 > 0 ? `
           <div class="muted">${fmt(m2)} m² × ${manos} mano${manos > 1 ? "s" : ""} ÷ ${p.rendimiento} m²/gal</div>
           <div class="big">${fmt(gal, 2)} galones</div>
-          <div>Te recomendamos llevar: <b>${txt}</b></div>
-          <div class="muted">Costo aproximado: <b>${money(costo)}</b>${costoGal > costo ? ` (ahorras ${money(costoGal - costo)} frente a comprar sólo galones)` : ""}</div>`
+          <div>Te recomendamos llevar: <b>${txt}</b></div>`
           : `<div class="muted">Escribe los metros para ver el resultado.</div>`;
         $("#pedir").href = waLink(D().empresa.whatsapp, `Hola, calculé en la app: ${fmt(m2)} m² con ${p.nombre}${params.color ? " color " + params.color : ""}, ${manos} manos. Necesito ${txt}.`);
         if (m2 > 0) { clearTimeout(calc.t); calc.t = setTimeout(() => Store.track("calculo", { producto: p.id, m2 }), 1500); }

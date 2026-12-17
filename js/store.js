@@ -16,7 +16,7 @@
 
   // Fotos publicadas para productos existentes; no cambia sus datos técnicos.
   const fotosCatalogo = new Map([
-    ["caucho-premium", { anterior: "Caucho Premium Interior/Exterior", nombre: "Galon Tipo A 4.4", src: "img/productos/tipo-a.png" }],
+    ["caucho-premium", { anterior: "Caucho Premium Interior/Exterior", nombre: "Galón tipo A", nombresPrevios: ["Galon Tipo A 4.4"], src: "img/productos/tipo-a.png" }],
     ["caucho-economico", { anterior: "Caucho Económico Tipo B", nombre: "Tipo B", src: "img/productos/tipo-b.png" }],
     ["caucho-tipo-c", { anterior: "Caucho Tipo C", nombre: "Tipo C", src: "img/productos/tipo-c.png" }],
     ["impermeabilizante", { anterior: "Impermeabilizante Techos 5 Años", nombre: "Florimanto", src: "img/productos/florimanto.png" }],
@@ -35,7 +35,7 @@
       // Aplica también al contenido de Supabase o guardado en el teléfono.
       for (const p of this._data.productos || []) {
         const foto = fotosCatalogo.get(p.id);
-        if (foto && p.nombre === foto.anterior) p.nombre = foto.nombre;
+        if (foto && (p.nombre === foto.anterior || foto.nombresPrevios?.includes(p.nombre))) p.nombre = foto.nombre;
       }
       return this._data;
     },

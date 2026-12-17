@@ -52,10 +52,6 @@
 .fp-card-category { color: var(--fp-deep); font-size: .71rem; font-weight: 750; line-height: 1.2; }
 .fp-catalog .fp-card-name { margin: 0; color: var(--fp-ink); font-size: clamp(.89rem,2.7vw,1.05rem); line-height: 1.24; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .fp-card-meta { display: block; margin-top: auto; color: var(--fp-muted); font-size: .73rem; line-height: 1.3; }
-.fp-card-prices { display: flex; flex-wrap: wrap; gap: 3px 9px; padding-top: 4px; border-top: 1px solid #eef4f3;
-  color: var(--fp-muted); font-size: .68rem; }
-.fp-card-prices span { white-space: nowrap; }
-.fp-card-prices strong { color: var(--fp-ink); font-size: .87rem; }
 .fp-empty { grid-column: 1/-1; padding: 26px 18px; border: 1px dashed var(--fp-line); border-radius: 19px; background: #fff; text-align: center; }
 .fp-empty h2 { margin-top: 0; color: var(--fp-ink); }
 .fp-empty p { color: var(--fp-muted); }
@@ -73,11 +69,8 @@
 .fp-primary { background: var(--fp-deep); color: #fff; }
 .fp-secondary { background: #e4f7f3; color: var(--fp-deep); }
 .fp-detail-info > .fp-primary { margin-top: 14px; }
-.fp-detail-prices, .fp-detail-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-top: 12px; }
-.fp-detail-prices div { display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 9px 10px;
-  border: 1px solid var(--fp-line); border-radius: 12px; background: var(--fp-light); }
-.fp-detail-prices span { font-size: .76rem; color: var(--fp-muted); }
-.fp-detail-prices strong { font-size: 1.2rem; line-height: 1.12; }
+.fp-detail-sizes { margin: 10px 0 0; color: var(--fp-muted); font-size: .83rem; }
+.fp-detail-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-top: 12px; }
 .fp-detail-sections { display: grid; gap: 12px; margin-top: 12px; }
 .fp-detail-panel { min-width: 0; padding: 14px; border: 1px solid var(--fp-line); border-radius: 19px; background: #fff; }
 .fp-detail-panel h2 { color: var(--fp-ink); font-size: 1.1rem; margin: 0 0 7px; }
