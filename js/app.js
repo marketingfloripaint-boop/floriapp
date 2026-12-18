@@ -5,6 +5,8 @@
    ===================================================================== */
 (function () {
   const D = () => Store.data;
+  const esTipoA = p => p.id === 'caucho-premium';
+  const GALONES_CUNETE_TIPO_A = 4; // 15,14 L; galón Floripaint de 3,79 L.
   const fotoEnCatalogo = p => p.soloCatalogo ? p.foto : Store.fotoProducto(p)?.src;
   const productosCatalogo = () => {
     const productos = D().productos;
@@ -297,7 +299,7 @@
               `<p class="fp-intro">Consulta la disponibilidad y los datos técnicos en tu sede.</p>
               <a href="#sedes" class="btn fp-primary">Consultar en sedes ${fpIconos.flecha}</a>` :
               `<p class="fp-intro">${esc(p.descripcion)}</p>
-              <p class="fp-detail-sizes">Presentaciones: galón y cuñete (${esc(D().galonesPorCunete)} gal).</p>
+              <p class="fp-detail-sizes">Presentaciones: galón y cuñete (${esTipoA(p) ? "15,14 L · aprox. " + GALONES_CUNETE_TIPO_A : esc(D().galonesPorCunete)} gal).</p>
               <div class="fp-detail-actions">
                 <a class="btn fp-secondary" href="#calculadora?p=${esc(p.id)}">Calcular pintura</a>
                 <a class="btn fp-primary" data-wa target="_blank" rel="noopener" href="${waLink(D().empresa.whatsapp, "Hola, quiero cotizar " + p.nombre)}">Cotizar ${fpIconos.flecha}</a>
@@ -358,8 +360,12 @@
         let m2 = modo === "area" ? (+$("#m2").value || 0) : Math.max(0, paredes.reduce((s, w) => s + w.a * w.h, 0) - (+$("#desc").value || 0));
         const gal = (m2 * manos) / p.rendimiento;
         const galCompra = Math.ceil(gal * 4) / 4;                      // redondeo a cuartos
-        const cun = Math.floor(Math.ceil(gal) / gpc); const galSueltos = Math.ceil(gal) - cun * gpc;
-        const mejor = galSueltos * p.precioGalon > p.precioCunete ? { c: cun + 1, g: 0 } : { c: cun, g: galSueltos };
+        const tipoA = esTipoA(p);
+        const galPorCunete = tipoA ? GALONES_CUNETE_TIPO_A : gpc;
+        const galEnteros = Math.ceil(gal);
+        const cun = Math.floor(galEnteros / galPorCunete);
+        const galSueltos = galEnteros - cun * galPorCunete;
+        const mejor = !tipoA && galSueltos * p.precioGalon > p.precioCunete ? { c: cun + 1, g: 0 } : { c: cun, g: galSueltos };
         const txt = [mejor.c ? `${mejor.c} cuñete${mejor.c > 1 ? "s" : ""}` : "", mejor.g ? `${mejor.g} galón${mejor.g > 1 ? "es" : ""}` : ""].filter(Boolean).join(" + ") || "—";
         $("#res").innerHTML = m2 > 0 ? `
           <div class="muted">${fmt(m2)} m² × ${manos} mano${manos > 1 ? "s" : ""} ÷ ${p.rendimiento} m²/gal</div>
